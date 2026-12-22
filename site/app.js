@@ -350,7 +350,7 @@ function renderInstall() {
     HOSTS_BY_OS[selectedOs].find((h) => h.id === selectedHost)?.label || selectedHost;
   if (installTitle) installTitle.textContent = `${osLabel} · ${hostLabel}`;
   const fullCommands = [
-    'git clone https://github.com/hpost/streamdock-gcal.git',
+    'git clone https://github.com/femto-cc/streamdock-gcal.git',
     'cd streamdock-gcal',
     ...recipe.commands,
   ];
