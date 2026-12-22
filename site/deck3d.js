@@ -14,7 +14,7 @@ const GRID_H = ROWS * KEY_SIZE + (ROWS - 1) * KEY_GAP;
 const BODY_W = GRID_W + 0.56;
 const BODY_H = GRID_H + 0.62;
 const BODY_D = 0.38;
-const DECK_TILT_RAD = -0.54;
+const DECK_TILT_RAD = -0.42;
 
 const TEX_SIZE = 256;
 
@@ -327,9 +327,9 @@ export function createDeck3D(container, options = {}) {
   const envTex = createDarkStudioEnvironment(renderer);
   scene.environment = envTex;
 
-  const camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.1, 40);
-  camera.position.set(1.38, 1.28, 4.95);
-  const lookTarget = new THREE.Vector3(0, -0.06, 0);
+  const camera = new THREE.PerspectiveCamera(30, 16 / 11, 0.1, 40);
+  camera.position.set(0.58, 0.78, 4.15);
+  const lookTarget = new THREE.Vector3(0, -0.04, 0);
   camera.lookAt(lookTarget);
 
   const ambient = new THREE.AmbientLight(0xcbd5e1, 0.35);
