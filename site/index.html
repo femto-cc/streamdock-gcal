@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>streamdock-gcal — Google Calendar on your StreamDock</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=14" />
+  <link rel="preconnect" href="https://esm.sh" crossorigin />
+  <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
       "imports": {
@@ -16,13 +17,14 @@
   </script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <div class="wrap">
     <header>
       <a class="brand" href="#">
         <img src="./favicon.svg" alt="" width="24" height="24" />
         <span>streamdock-gcal</span>
       </a>
-      <nav class="nav">
+      <nav class="nav" aria-label="Primary">
         <a href="#features">Features</a>
         <a href="#install">Install</a>
         <a href="#oauth">OAuth Setup</a>
@@ -40,8 +42,8 @@
       </nav>
     </header>
 
-    <main>
-      <section class="hero" style="border-top:none">
+    <main id="main">
+      <section class="hero">
         <div>
           <div class="eyebrow mono">Google Calendar · VSD Craft · Elgato · OpenDeck</div>
           <h1>Your next meeting on your macro deck.</h1>
@@ -56,6 +58,7 @@
 
         <div class="deck-stage">
           <div id="deckCanvas" class="deck-canvas-host" role="region" aria-label="Interactive 3D 3x2 StreamDock model"></div>
+          <div id="deckKeyNav" class="deck-key-nav" role="group" aria-label="StreamDock keyboard controls" hidden></div>
           <div id="deckShell" class="deck-shell" hidden>
             <div id="deckChassis" class="deck-chassis">
               <div id="deckGrid" class="deck-grid"></div>
@@ -67,7 +70,7 @@
               <select id="styleSelect" class="theme-select" aria-label="Tile theme"></select>
             </label>
           </div>
-          <div id="deckCaption" class="deck-caption mono">
+          <div id="deckCaption" class="deck-caption mono" role="status" aria-live="polite">
             Top-left key is live: click once to join Meet/Zoom, double-click to cycle today's meetings.
           </div>
         </div>
@@ -115,6 +118,7 @@
             <div class="code-box-head">
               <span class="code-box-title mono" id="installTitle">macOS · VSD Craft / StreamDock</span>
               <button class="copy-btn mono" id="copyBtn" type="button">Copy</button>
+              <span id="copyStatus" class="sr-only" role="status" aria-live="polite"></span>
             </div>
             <pre class="code-pre mono"><code id="installCmd"></code></pre>
           </div>
@@ -157,6 +161,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./app.js?v=15"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

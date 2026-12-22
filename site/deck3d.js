@@ -336,8 +336,6 @@ export function createDeck3D(container, options = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -444,8 +442,6 @@ export function createDeck3D(container, options = {}) {
   const standSpine = new THREE.Mesh(standSpineGeo, standMat);
   standSpine.position.set(0, -0.44, -0.44);
   standSpine.rotation.x = 0.28;
-  standSpine.castShadow = true;
-  standSpine.receiveShadow = true;
   standGroup.add(standSpine);
 
   const wellGeo = new THREE.PlaneGeometry(CUTOUT_SIZE + 0.04, CUTOUT_SIZE + 0.04);
@@ -492,7 +488,6 @@ export function createDeck3D(container, options = {}) {
 
     const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.z = 0.04;
-    cap.castShadow = true;
     cap.userData.keyIndex = i;
     keyGroup.add(cap);
 
@@ -527,12 +522,15 @@ export function createDeck3D(container, options = {}) {
 
   let dragging = false;
   let dragMoved = false;
+  let pointerCaptured = false;
+  let activePointerType = 'mouse';
   let pointerDownTime = 0;
   let pointerDownX = 0;
   let pointerDownY = 0;
   let lastPointerX = 0;
   let lastPointerY = 0;
   let hoveredKey = -1;
+  let focusedKey = -1;
   let pressedKey = -1;
 
   const raycaster = new THREE.Raycaster();
@@ -576,12 +574,17 @@ export function createDeck3D(container, options = {}) {
     if (e.button !== 0) return;
     dragging = true;
     dragMoved = false;
+    pointerCaptured = false;
+    activePointerType = e.pointerType || 'mouse';
     pointerDownTime = performance.now();
     pointerDownX = e.clientX;
     pointerDownY = e.clientY;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
-    renderer.domElement.setPointerCapture?.(e.pointerId);
+    if (activePointerType !== 'touch') {
+      renderer.domElement.setPointerCapture?.(e.pointerId);
+      pointerCaptured = true;
+    }
 
     const hit = pickKey(e.clientX, e.clientY);
     if (hit >= 0) {
@@ -598,15 +601,26 @@ export function createDeck3D(container, options = {}) {
   function onPointerMove(e) {
     const rect = renderer.domElement.getBoundingClientRect();
     if (dragging) {
+      const totalDx = e.clientX - pointerDownX;
+      const totalDy = e.clientY - pointerDownY;
       const dx = e.clientX - lastPointerX;
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      if (!dragMoved && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 5) {
+      if (!dragMoved && Math.hypot(totalDx, totalDy) > 5) {
+        if (activePointerType === 'touch' && Math.abs(totalDy) > Math.abs(totalDx)) {
+          dragging = false;
+          releasePressedKey();
+          return;
+        }
         dragMoved = true;
         releasePressedKey();
+        if (!pointerCaptured) {
+          renderer.domElement.setPointerCapture?.(e.pointerId);
+          pointerCaptured = true;
+        }
       }
-      if (dragMoved || pressedKey < 0) {
+      if (dragMoved || (activePointerType !== 'touch' && pressedKey < 0)) {
         targetYaw = THREE.MathUtils.clamp(targetYaw + dx * 0.0065, -0.62, 0.52);
         targetPitch = THREE.MathUtils.clamp(targetPitch + dy * 0.0045, -0.26, 0.28);
       }
@@ -630,7 +644,10 @@ export function createDeck3D(container, options = {}) {
   function onPointerUp(e) {
     if (!dragging) return;
     dragging = false;
-    renderer.domElement.releasePointerCapture?.(e.pointerId);
+    if (pointerCaptured) {
+      renderer.domElement.releasePointerCapture?.(e.pointerId);
+      pointerCaptured = false;
+    }
     const released = releasePressedKey();
     if (!dragMoved) {
       const hit = released >= 0 ? released : pickKey(e.clientX, e.clientY);
@@ -646,7 +663,10 @@ export function createDeck3D(container, options = {}) {
     dragging = false;
     dragMoved = false;
     releasePressedKey();
-    renderer.domElement.releasePointerCapture?.(e.pointerId);
+    if (pointerCaptured) {
+      renderer.domElement.releasePointerCapture?.(e.pointerId);
+      pointerCaptured = false;
+    }
   }
 
   function onPointerLeave() {
@@ -660,12 +680,6 @@ export function createDeck3D(container, options = {}) {
     e.preventDefault();
   }
 
-  function onTouchStart(e) {
-    if (e.touches.length === 1) {
-      e.preventDefault();
-    }
-  }
-
   function onSelectStart(e) {
     e.preventDefault();
   }
@@ -676,7 +690,6 @@ export function createDeck3D(container, options = {}) {
   renderer.domElement.addEventListener('pointercancel', onPointerCancel);
   renderer.domElement.addEventListener('pointerleave', onPointerLeave);
   renderer.domElement.addEventListener('contextmenu', onContextMenu);
-  renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: false });
   renderer.domElement.addEventListener('selectstart', onSelectStart);
 
   function resize() {
@@ -722,7 +735,7 @@ export function createDeck3D(container, options = {}) {
       key.group.position.z = key.restZ - key.depth;
       key.capMat.uniforms.uPressDepth.value = key.depth;
 
-      const targetHover = hoveredKey === i ? 1 : 0;
+      const targetHover = hoveredKey === i || focusedKey === i ? 1 : 0;
       key.hover += (targetHover - key.hover) * keyDamp;
       key.capMat.uniforms.uHover.value = key.hover;
     }
@@ -747,6 +760,9 @@ export function createDeck3D(container, options = {}) {
     pressKey(index) {
       triggerKeyPress(index);
     },
+    setFocusedKey(index) {
+      focusedKey = index >= 0 && index < KEY_COUNT ? index : -1;
+    },
     setReducedMotion(flag) {
       isReducedMotion = Boolean(flag);
       if (isReducedMotion) {
@@ -764,7 +780,6 @@ export function createDeck3D(container, options = {}) {
       renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('touchstart', onTouchStart);
       renderer.domElement.removeEventListener('selectstart', onSelectStart);
       for (const k of keys) {
         clearTimeout(k.pressTimer);
@@ -772,11 +787,8 @@ export function createDeck3D(container, options = {}) {
         k.capMat.dispose();
       }
       for (const geo of [
-        deskGeo,
-        chassisGeo,
-        lipGeo,
-        bedGeo,
-        chinGeo,
+        backGeo,
+        faceGeo,
         standBaseGeo,
         standSpineGeo,
         wellGeo,
@@ -785,7 +797,7 @@ export function createDeck3D(container, options = {}) {
       ]) {
         geo.dispose();
       }
-      for (const mat of [deskMat, chassisMat, bezelLipMat, recessMat, standMat]) {
+      for (const mat of [chassisMat, recessMat, standMat]) {
         mat.dispose();
       }
       envTex.dispose();

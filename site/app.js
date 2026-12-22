@@ -10,6 +10,9 @@ const STYLE_LABELS = {
   neon: 'Neon',
 };
 
+const reducedMotionMq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+let isReducedMotion = Boolean(reducedMotionMq?.matches);
+
 let currentStyle = DEFAULT_STYLE;
 const demoOffsetMs = 0;
 let cycleIndex = 0;
@@ -123,7 +126,7 @@ function getLivePrimaryState() {
       countdownText: formatCountdown(startsIn),
       startTimeText,
       cycleLabel: '',
-      flashAlert: flashPhase,
+      flashAlert: isReducedMotion ? false : flashPhase,
     };
   }
   if (startsIn <= 300_000) {
@@ -159,7 +162,7 @@ const showcaseStates = [
     countdownText: '18s',
     startTimeText: '11:30',
     cycleLabel: '',
-    flashAlert: flashPhase,
+    flashAlert: isReducedMotion ? false : flashPhase,
   }),
   () => ({
     mode: 'LIVE',
@@ -206,6 +209,7 @@ const showcaseStates = [
 ];
 
 const deckCanvas = document.getElementById('deckCanvas');
+const deckKeyNav = document.getElementById('deckKeyNav');
 const deckShell = document.getElementById('deckShell');
 const deckGrid = document.getElementById('deckGrid');
 const styleSelect = document.getElementById('styleSelect');
@@ -217,8 +221,19 @@ const installCmd = document.getElementById('installCmd');
 const installDest = document.getElementById('installDest');
 const installNote = document.getElementById('installNote');
 const copyBtn = document.getElementById('copyBtn');
+const copyStatus = document.getElementById('copyStatus');
 
 let deck3d = null;
+const cachedSvgs = new Array(showcaseStates.length).fill('');
+
+const KEY_NAV_LABELS = [
+  'Key 1: Live next meeting (press once to join, twice to cycle)',
+  'Key 2: Sprint Sync alert example',
+  'Key 3: Daily Standup live example',
+  'Key 4: Arch Review upcoming example',
+  'Key 5: 1:1 w/ Alex cycled example',
+  'Key 6: All clear example',
+];
 
 function setCaption(text) {
   if (deckCaption) deckCaption.textContent = text;
@@ -267,32 +282,56 @@ function handleKeyPress(idx) {
   }, 300);
 }
 
-function renderDeck() {
-  const svgs = showcaseStates.map((fn) => renderTileSvg(fn(), currentStyle));
-  if (deck3d) {
-    deck3d.setKeys(svgs);
+function renderDeck(full = true) {
+  const indices = full ? showcaseStates.map((_, idx) => idx) : isReducedMotion ? [0] : [0, 1];
+
+  for (const idx of indices) {
+    cachedSvgs[idx] = renderTileSvg(showcaseStates[idx](), currentStyle);
   }
-  if (!deckGrid) return;
+
+  if (deck3d) {
+    deck3d.setKeys(cachedSvgs);
+  }
+  if (!deckGrid || deckShell?.hidden) return;
   const buttons = deckGrid.querySelectorAll('.deck-key');
-  buttons.forEach((btn, idx) => {
-    btn.innerHTML = svgs[idx];
-  });
+  for (const idx of indices) {
+    const btn = buttons[idx];
+    if (btn && btn.innerHTML !== cachedSvgs[idx]) {
+      btn.innerHTML = cachedSvgs[idx];
+    }
+  }
 }
 
 function buildDeckButtons() {
-  if (!deckGrid) return;
-  deckGrid.innerHTML = '';
-  showcaseStates.forEach((_, idx) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = idx === 0 ? 'deck-key primary-key' : 'deck-key';
-    btn.setAttribute(
-      'aria-label',
-      idx === 0 ? 'Primary interactive next-meeting key' : `Example calendar key ${idx + 1}`,
-    );
-    btn.addEventListener('click', () => handleKeyPress(idx));
-    deckGrid.appendChild(btn);
-  });
+  if (deckGrid) {
+    deckGrid.innerHTML = '';
+    showcaseStates.forEach((_, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = idx === 0 ? 'deck-key primary-key' : 'deck-key';
+      btn.setAttribute('aria-label', KEY_NAV_LABELS[idx] || `Example calendar key ${idx + 1}`);
+      btn.addEventListener('click', () => handleKeyPress(idx));
+      deckGrid.appendChild(btn);
+    });
+  }
+
+  if (deckKeyNav) {
+    deckKeyNav.innerHTML = '';
+    showcaseStates.forEach((_, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'deck-key-nav-btn mono';
+      btn.textContent = idx === 0 ? 'Key 1 · Live' : `Key ${idx + 1}`;
+      btn.setAttribute('aria-label', KEY_NAV_LABELS[idx] || `Key ${idx + 1}`);
+      btn.addEventListener('focus', () => deck3d?.setFocusedKey(idx));
+      btn.addEventListener('blur', () => deck3d?.setFocusedKey(-1));
+      btn.addEventListener('click', () => {
+        deck3d?.pressKey(idx);
+        handleKeyPress(idx);
+      });
+      deckKeyNav.appendChild(btn);
+    });
+  }
 }
 
 function initStyleSelect() {
@@ -365,38 +404,52 @@ if (copyBtn) {
     try {
       await navigator.clipboard.writeText(installCmd?.textContent || '');
       copyBtn.textContent = 'Copied';
+      if (copyStatus) copyStatus.textContent = 'Install commands copied to clipboard.';
       clearTimeout(copyTimer);
       copyTimer = setTimeout(() => {
         copyBtn.textContent = 'Copy';
+        if (copyStatus) copyStatus.textContent = '';
       }, 1600);
-    } catch {}
+    } catch {
+      if (copyStatus) {
+        copyStatus.textContent = 'Copy failed. Select the command block manually to copy.';
+      }
+    }
   });
 }
+
+reducedMotionMq?.addEventListener?.('change', (e) => {
+  isReducedMotion = e.matches;
+  deck3d?.setReducedMotion(isReducedMotion);
+  renderDeck(true);
+});
 
 async function init3D() {
   if (!deckCanvas) return;
   try {
-    const { createDeck3D } = await import('./deck3d.js?v=10');
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const { createDeck3D } = await import('./deck3d.js');
     deck3d = createDeck3D(deckCanvas, {
-      reducedMotion,
+      reducedMotion: isReducedMotion,
       onKeyPress: (idx) => handleKeyPress(idx),
     });
   } catch {
     deck3d = null;
   }
   if (deckCanvas) deckCanvas.hidden = !deck3d;
+  if (deckKeyNav) deckKeyNav.hidden = !deck3d;
   if (deckShell) deckShell.hidden = Boolean(deck3d);
-  renderDeck();
+  renderDeck(true);
 }
 
 buildDeckButtons();
 initStyleSelect();
 renderInstall();
-renderDeck();
+renderDeck(true);
 init3D();
 
 setInterval(() => {
-  flashPhase = !flashPhase;
-  renderDeck();
+  if (!isReducedMotion) {
+    flashPhase = !flashPhase;
+  }
+  renderDeck(false);
 }, 1000);
