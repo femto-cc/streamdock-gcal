@@ -337,15 +337,6 @@ export function createDeck3D(container, options = {}) {
 
   const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.75);
   keyLight.position.set(3.8, 6.2, 4.8);
-  keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.camera.near = 1;
-  keyLight.shadow.camera.far = 18;
-  keyLight.shadow.camera.left = -4.5;
-  keyLight.shadow.camera.right = 4.5;
-  keyLight.shadow.camera.top = 4.5;
-  keyLight.shadow.camera.bottom = -4.5;
-  keyLight.shadow.bias = -0.0008;
   scene.add(keyLight);
 
   const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.45);
@@ -355,14 +346,6 @@ export function createDeck3D(container, options = {}) {
   const frontFill = new THREE.DirectionalLight(0x94a3b8, 0.55);
   frontFill.position.set(0.4, -1.2, 4.5);
   scene.add(frontFill);
-
-  const deskGeo = new THREE.PlaneGeometry(20, 20);
-  const deskMat = new THREE.ShadowMaterial({ opacity: 0.55 });
-  const desk = new THREE.Mesh(deskGeo, deskMat);
-  desk.rotation.x = -Math.PI / 2;
-  desk.position.y = -1.08;
-  desk.receiveShadow = true;
-  scene.add(desk);
 
   const deckRig = new THREE.Group();
   scene.add(deckRig);
