@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>streamdock-gcal — Google Calendar on your StreamDock</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="#">
+        <img src="./favicon.svg" alt="" width="24" height="24" />
+        <span>streamdock-gcal</span>
+      </a>
+      <nav class="nav">
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#oauth">OAuth Setup</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" style="border-top:none">
+        <div>
+          <div class="eyebrow mono">Google Calendar · VSD Craft · Elgato · OpenDeck</div>
+          <h1>Next meeting on your deck. Tap to join.</h1>
+          <p class="lead">
+            Live countdown on your programmable LCD keys, a 1&nbsp;Hz attention flash 30 seconds before start,
+            one-tap Zoom or Google Meet join, and double-tap cycling through the rest of your day.
+          </p>
+          <div class="cta-row">
+            <a class="btn primary" href="#install">Install Plugin</a>
+            <button id="flashDemoBtn" class="btn" type="button">Test 30s Flash</button>
+            <button id="toggle3dBtn" class="btn" type="button" data-mode="3d">3D Tilt: On</button>
+          </div>
+        </div>
+
+        <div class="deck-stage">
+          <div class="deck-toolbar">
+            <div id="stylePills" class="pills"></div>
+          </div>
+          <div id="deckShell" class="deck-shell">
+            <div id="deckChassis" class="deck-chassis">
+              <div id="deckGrid" class="deck-grid"></div>
+            </div>
+          </div>
+          <div id="deckCaption" class="deck-caption mono">
+            Top-left key is live: click once to join Meet/Zoom, double-click to cycle today's meetings.
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <h2>Built for heads-down coding</h2>
+        <p class="section-sub">Stays quiet while you work, flashes right before you need to switch context.</p>
+        <div class="features">
+          <div class="card">
+            <h3>30-second attention flash</h3>
+            <p>Alternates normal and high-contrast alert frames at 1 Hz starting 30s before start. Tap once to join and silence it.</p>
+          </div>
+          <div class="card">
+            <h3>One-tap Meet &amp; Zoom</h3>
+            <p>Reads native <code>conferenceData</code>, <code>hangoutLink</code>, and invite URLs so one press launches your call.</p>
+          </div>
+          <div class="card">
+            <h3>Double-tap day browser</h3>
+            <p>Double-tap within 300ms to peek through today's remaining meetings, then auto-return to your next meeting after 10s.</p>
+          </div>
+          <div class="card">
+            <h3>6 matching tile styles</h3>
+            <p>Herdr, Flood, Pop, Cockpit, CRT, and Neon — designed to sit cleanly beside your <code>streamdock-herdr</code> agent keys.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="install">
+        <h2>Install</h2>
+        <p class="section-sub">Pick your OS and deck host.</p>
+        <div class="install-box">
+          <div class="install-tabs">
+            <div id="osPills" class="pills"></div>
+            <div id="hostPills" class="pills"></div>
+          </div>
+          <pre id="installCmd" class="cmd mono"></pre>
+          <div id="installDest" class="dest-path mono"></div>
+          <p id="installNote" class="section-sub" style="margin:10px 0 0"></p>
+        </div>
+      </section>
+
+      <section id="oauth">
+        <h2>Google Calendar OAuth Setup (2 minutes)</h2>
+        <p class="section-sub">Uses your own Google Cloud Desktop OAuth client — works with Google Workspace accounts, zero third-party servers.</p>
+        <div class="features">
+          <div class="card">
+            <h3>1. Enable Calendar API</h3>
+            <p>In Google Cloud Console, create or select a project and enable the <strong>Google Calendar API</strong>.</p>
+          </div>
+          <div class="card">
+            <h3>2. Create Desktop OAuth Client</h3>
+            <p>Under APIs &amp; Services → Credentials, create an <strong>OAuth client ID</strong> of type <strong>Desktop app</strong>.</p>
+          </div>
+          <div class="card">
+            <h3>3. Sign in locally</h3>
+            <p>Run <code>npm run auth</code> (or paste Client ID &amp; Secret in the Property Inspector). Tokens stay in <code>~/.config/streamdock-gcal/auth.json</code> (<code>0600</code>).</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>streamdock-gcal · cc.femto.streamdock.gcal.sdPlugin</span>
+      <span class="mono">Node 20 · Pure SVG · Zero external CLIs</span>
+    </footer>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
