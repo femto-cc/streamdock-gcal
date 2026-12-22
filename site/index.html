@@ -6,6 +6,14 @@
   <title>streamdock-gcal — Google Calendar on your StreamDock</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.172.0",
+        "three/addons/": "https://esm.sh/three@0.172.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <div class="wrap">
@@ -33,7 +41,7 @@
           <div class="cta-row">
             <a class="btn primary" href="#install">Install Plugin</a>
             <button id="flashDemoBtn" class="btn" type="button">Test 30s Flash</button>
-            <button id="toggle3dBtn" class="btn" type="button" data-mode="3d">3D Tilt: On</button>
+            <button id="toggle3dBtn" class="btn" type="button" data-mode="3d">View: 3D Deck</button>
           </div>
         </div>
 
@@ -41,13 +49,14 @@
           <div class="deck-toolbar">
             <div id="stylePills" class="pills"></div>
           </div>
-          <div id="deckShell" class="deck-shell">
+          <div id="deckCanvas" class="deck-canvas-host" role="region" aria-label="Interactive 3D 3x2 StreamDock model"></div>
+          <div id="deckShell" class="deck-shell" hidden>
             <div id="deckChassis" class="deck-chassis">
               <div id="deckGrid" class="deck-grid"></div>
             </div>
           </div>
           <div id="deckCaption" class="deck-caption mono">
-            Top-left key is live: click once to join Meet/Zoom, double-click to cycle today's meetings.
+            Drag to orbit · Top-left key is live: click once to join Meet/Zoom, double-click to cycle today's meetings.
           </div>
         </div>
       </section>

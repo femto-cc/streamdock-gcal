@@ -1,4 +1,3 @@
-import { attachDeck3D } from './deck3d.js';
 import { getInstallRecipe, HOSTS_BY_OS, OS_LIST } from './install-data.js';
 import { DEFAULT_STYLE, renderTileSvg, VALID_STYLES } from './render.esm.js';
 
@@ -206,25 +205,77 @@ const showcaseStates = [
   }),
 ];
 
+const deckCanvas = document.getElementById('deckCanvas');
+const deckShell = document.getElementById('deckShell');
 const deckGrid = document.getElementById('deckGrid');
 const stylePills = document.getElementById('stylePills');
 const deckCaption = document.getElementById('deckCaption');
+const toggle3dBtn = document.getElementById('toggle3dBtn');
 const osPills = document.getElementById('osPills');
 const hostPills = document.getElementById('hostPills');
 const installCmd = document.getElementById('installCmd');
 const installDest = document.getElementById('installDest');
 const installNote = document.getElementById('installNote');
 
+let deck3d = null;
+let viewMode = '3d';
+
 function setCaption(text) {
   if (deckCaption) deckCaption.textContent = text;
 }
 
+function handleKeyPress(idx) {
+  if (idx !== 0) {
+    const st = showcaseStates[idx]();
+    setCaption(
+      st.meeting
+        ? `Example key → would open ${st.meeting.provider}: ${st.meeting.url}`
+        : 'All clear — no remaining meetings today.',
+    );
+    return;
+  }
+  if (pendingTapTimer) {
+    clearTimeout(pendingTapTimer);
+    pendingTapTimer = null;
+    const ordered = getRemainingDemoMeetings(Date.now() + demoOffsetMs);
+    if (ordered.length <= 1) return;
+    cycleIndex = (cycleIndex + 1) % ordered.length;
+    clearTimeout(cycleResetTimer);
+    if (cycleIndex > 0) {
+      cycleResetTimer = setTimeout(() => {
+        cycleIndex = 0;
+        setCaption('Auto-returned to your next meeting after 10s.');
+        renderDeck();
+      }, 10_000);
+    }
+    setCaption(
+      `Double tap → cycled to ${cycleIndex + 1}/${ordered.length}: ${ordered[cycleIndex].title}`,
+    );
+    renderDeck();
+    return;
+  }
+  pendingTapTimer = setTimeout(() => {
+    pendingTapTimer = null;
+    const st = getLivePrimaryState();
+    if (!st.meeting) {
+      setCaption('All clear — no remaining meetings today.');
+      return;
+    }
+    if (st.mode === 'FLASH' || st.mode === 'SOON') dismissedIds.add(st.meeting.id);
+    setCaption(`Single tap → opening ${st.meeting.provider}: ${st.meeting.url}`);
+    renderDeck();
+  }, 300);
+}
+
 function renderDeck() {
+  const svgs = showcaseStates.map((fn) => renderTileSvg(fn(), currentStyle));
+  if (deck3d) {
+    deck3d.setKeys(svgs);
+  }
   if (!deckGrid) return;
   const buttons = deckGrid.querySelectorAll('.deck-key');
   buttons.forEach((btn, idx) => {
-    const state = showcaseStates[idx]();
-    btn.innerHTML = renderTileSvg(state, currentStyle);
+    btn.innerHTML = svgs[idx];
   });
 }
 
@@ -239,48 +290,7 @@ function buildDeckButtons() {
       'aria-label',
       idx === 0 ? 'Primary interactive next-meeting key' : `Example calendar key ${idx + 1}`,
     );
-    btn.addEventListener('click', () => {
-      if (idx !== 0) {
-        const st = showcaseStates[idx]();
-        setCaption(
-          st.meeting
-            ? `Example key → would open ${st.meeting.provider}: ${st.meeting.url}`
-            : 'All clear — no remaining meetings today.',
-        );
-        return;
-      }
-      if (pendingTapTimer) {
-        clearTimeout(pendingTapTimer);
-        pendingTapTimer = null;
-        const ordered = getRemainingDemoMeetings(Date.now() + demoOffsetMs);
-        if (ordered.length <= 1) return;
-        cycleIndex = (cycleIndex + 1) % ordered.length;
-        clearTimeout(cycleResetTimer);
-        if (cycleIndex > 0) {
-          cycleResetTimer = setTimeout(() => {
-            cycleIndex = 0;
-            setCaption('Auto-returned to your next meeting after 10s.');
-            renderDeck();
-          }, 10_000);
-        }
-        setCaption(
-          `Double tap → cycled to ${cycleIndex + 1}/${ordered.length}: ${ordered[cycleIndex].title}`,
-        );
-        renderDeck();
-        return;
-      }
-      pendingTapTimer = setTimeout(() => {
-        pendingTapTimer = null;
-        const st = getLivePrimaryState();
-        if (!st.meeting) {
-          setCaption('All clear — no remaining meetings today.');
-          return;
-        }
-        if (st.mode === 'FLASH' || st.mode === 'SOON') dismissedIds.add(st.meeting.id);
-        setCaption(`Single tap → opening ${st.meeting.provider}: ${st.meeting.url}`);
-        renderDeck();
-      }, 300);
-    });
+    btn.addEventListener('click', () => handleKeyPress(idx));
     deckGrid.appendChild(btn);
   });
 }
@@ -346,23 +356,41 @@ document.getElementById('flashDemoBtn')?.addEventListener('click', () => {
   renderDeck();
 });
 
-const deck3d = attachDeck3D(
-  document.getElementById('deckShell'),
-  document.getElementById('deckChassis'),
-);
+function setViewMode(mode) {
+  viewMode = mode === 'flat' || !deck3d ? 'flat' : '3d';
+  if (deckCanvas) deckCanvas.hidden = viewMode !== '3d';
+  if (deckShell) deckShell.hidden = viewMode !== 'flat';
+  if (toggle3dBtn) {
+    toggle3dBtn.dataset.mode = viewMode;
+    toggle3dBtn.textContent = viewMode === '3d' ? 'View: 3D Deck' : 'View: Flat Keys';
+  }
+}
 
-document.getElementById('toggle3dBtn')?.addEventListener('click', (e) => {
-  const btn = e.currentTarget;
-  const next = btn.dataset.mode !== 'flat';
-  btn.dataset.mode = next ? 'flat' : '3d';
-  btn.textContent = next ? '3D Tilt: Off' : '3D Tilt: On';
-  deck3d.setEnabled(!next);
+toggle3dBtn?.addEventListener('click', () => {
+  setViewMode(viewMode === '3d' ? 'flat' : '3d');
 });
+
+async function init3D() {
+  if (!deckCanvas) return;
+  try {
+    const { createDeck3D } = await import('./deck3d.js');
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    deck3d = createDeck3D(deckCanvas, {
+      reducedMotion,
+      onKeyPress: (idx) => handleKeyPress(idx),
+    });
+  } catch {
+    deck3d = null;
+  }
+  setViewMode(deck3d ? '3d' : 'flat');
+  renderDeck();
+}
 
 buildDeckButtons();
 renderStylePills();
 renderInstall();
 renderDeck();
+init3D();
 
 setInterval(() => {
   flashPhase = !flashPhase;
