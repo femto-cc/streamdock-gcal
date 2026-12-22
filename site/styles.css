@@ -335,34 +335,136 @@ h2 {
   font-size: 13px;
 }
 
-.install-box {
+.install-panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.install-tabs {
+.install-selectors {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 20px 32px;
+  align-items: flex-end;
 }
 
-pre.cmd {
-  margin: 12px 0;
-  padding: 14px;
+.selector-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.selector-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.seg-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 10px;
+}
+
+.seg-btn {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.seg-btn:hover { color: var(--fg); }
+
+.seg-btn[aria-pressed='true'] {
+  background: var(--surface-2);
+  color: var(--fg);
+  border-color: #334155;
+}
+
+.code-box {
+  border-radius: 12px;
   background: #05080F;
   border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.code-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.code-box-title {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.copy-btn {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.copy-btn:hover {
+  background: var(--surface-2);
+  border-color: #334155;
+}
+
+.code-pre {
+  margin: 0;
+  padding: 16px 18px;
+  font-size: 13px;
+  line-height: 1.6;
   color: #E2E8F0;
   overflow-x: auto;
+}
+
+.install-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   font-size: 13px;
 }
 
-.dest-path {
-  font-size: 12px;
+.install-meta-row {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.meta-key {
+  font-size: 11px;
   color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.meta-val {
+  color: #CBD5E1;
+  word-break: break-word;
 }
 
 footer {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>streamdock-gcal — Google Calendar on your StreamDock</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
   <script type="importmap">
     {
       "imports": {
@@ -79,23 +79,45 @@
             <p>Double-tap within 300ms to peek through today's remaining meetings, then auto-return to your next meeting after 10s.</p>
           </div>
           <div class="card">
-            <h3>6 matching tile styles</h3>
-            <p>Herdr, Flood, Pop, Cockpit, CRT, and Neon — designed to sit cleanly beside your <code>streamdock-herdr</code> agent keys.</p>
+            <h3>6 built-in themes</h3>
+            <p>Herdr, Flood, Pop, Cockpit, CRT, and Neon — switchable live from the Property Inspector to match your deck setup.</p>
           </div>
         </div>
       </section>
 
       <section id="install">
-        <h2>Install</h2>
-        <p class="section-sub">Pick your OS and deck host.</p>
-        <div class="install-box">
-          <div class="install-tabs">
-            <div id="osPills" class="pills"></div>
-            <div id="hostPills" class="pills"></div>
+        <h2>Install on your host app</h2>
+        <p class="section-sub">Pick your operating system and host software for the exact commands.</p>
+        <div class="install-panel">
+          <div class="install-selectors">
+            <div class="selector-group">
+              <span class="selector-label mono">Operating system</span>
+              <div class="seg-control" id="osPills" role="group" aria-label="Operating system"></div>
+            </div>
+            <div class="selector-group">
+              <span class="selector-label mono">Host app</span>
+              <div class="seg-control" id="hostPills" role="group" aria-label="Host application"></div>
+            </div>
           </div>
-          <pre id="installCmd" class="cmd mono"></pre>
-          <div id="installDest" class="dest-path mono"></div>
-          <p id="installNote" class="section-sub" style="margin:10px 0 0"></p>
+
+          <div class="code-box">
+            <div class="code-box-head">
+              <span class="code-box-title mono" id="installTitle">macOS · VSD Craft / StreamDock</span>
+              <button class="copy-btn mono" id="copyBtn" type="button">Copy</button>
+            </div>
+            <pre class="code-pre mono"><code id="installCmd"></code></pre>
+          </div>
+
+          <div class="install-meta">
+            <div class="install-meta-row">
+              <span class="meta-key mono">Plugin path</span>
+              <code class="meta-val" id="installDest"></code>
+            </div>
+            <div class="install-meta-row">
+              <span class="meta-key mono">Next step</span>
+              <span class="meta-val" id="installNote"></span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -125,6 +147,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./app.js?v=11"></script>
+  <script type="module" src="./app.js?v=12"></script>
 </body>
 </html>

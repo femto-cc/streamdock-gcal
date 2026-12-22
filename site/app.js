@@ -212,9 +212,11 @@ const styleSelect = document.getElementById('styleSelect');
 const deckCaption = document.getElementById('deckCaption');
 const osPills = document.getElementById('osPills');
 const hostPills = document.getElementById('hostPills');
+const installTitle = document.getElementById('installTitle');
 const installCmd = document.getElementById('installCmd');
 const installDest = document.getElementById('installDest');
 const installNote = document.getElementById('installNote');
+const copyBtn = document.getElementById('copyBtn');
 
 let deck3d = null;
 
@@ -310,6 +312,7 @@ function initStyleSelect() {
 }
 
 function renderInstall() {
+  if (!osPills || !hostPills) return;
   const recipe = getInstallRecipe(selectedOs, selectedHost);
   selectedOs = recipe.osId;
   selectedHost = recipe.hostId;
@@ -318,8 +321,9 @@ function renderInstall() {
   for (const os of OS_LIST) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = os.id === selectedOs ? 'pill active' : 'pill';
+    btn.className = 'seg-btn';
     btn.textContent = os.label;
+    btn.setAttribute('aria-pressed', String(os.id === selectedOs));
     btn.addEventListener('click', () => {
       selectedOs = os.id;
       renderInstall();
@@ -331,8 +335,9 @@ function renderInstall() {
   for (const host of HOSTS_BY_OS[selectedOs]) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = host.id === selectedHost ? 'pill active' : 'pill';
+    btn.className = 'seg-btn';
     btn.textContent = host.label;
+    btn.setAttribute('aria-pressed', String(host.id === selectedHost));
     btn.addEventListener('click', () => {
       selectedHost = host.id;
       renderInstall();
@@ -340,9 +345,32 @@ function renderInstall() {
     hostPills.appendChild(btn);
   }
 
-  installCmd.textContent = recipe.commands.join('\n');
-  installDest.textContent = `Destination: ${recipe.destPath}`;
+  const osLabel = OS_LIST.find((o) => o.id === selectedOs)?.label || selectedOs;
+  const hostLabel =
+    HOSTS_BY_OS[selectedOs].find((h) => h.id === selectedHost)?.label || selectedHost;
+  if (installTitle) installTitle.textContent = `${osLabel} · ${hostLabel}`;
+  const fullCommands = [
+    'git clone https://github.com/hpost/streamdock-gcal.git',
+    'cd streamdock-gcal',
+    ...recipe.commands,
+  ];
+  installCmd.textContent = fullCommands.join('\n');
+  installDest.textContent = recipe.destPath;
   installNote.textContent = recipe.note;
+}
+
+if (copyBtn) {
+  let copyTimer = null;
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(installCmd?.textContent || '');
+      copyBtn.textContent = 'Copied';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => {
+        copyBtn.textContent = 'Copy';
+      }, 1600);
+    } catch {}
+  });
 }
 
 async function init3D() {
