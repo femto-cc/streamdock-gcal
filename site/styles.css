@@ -128,13 +128,17 @@ h1 {
 .btn:hover { filter: brightness(1.08); }
 
 .deck-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  overflow: visible;
 }
 
 .deck-toolbar {
+  position: relative;
+  z-index: 2;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -166,12 +170,21 @@ h1 {
 }
 
 .deck-canvas-host {
-  width: 100%;
-  aspect-ratio: 16 / 11;
-  min-height: 440px;
+  width: calc(100% + 96px);
+  margin: -48px -48px -42px;
+  aspect-ratio: 4 / 3;
+  min-height: 540px;
   background: transparent;
   border: none;
   touch-action: none;
+}
+
+@media (max-width: 900px) {
+  .deck-canvas-host {
+    width: 100%;
+    margin: -16px 0 -18px;
+    min-height: 360px;
+  }
 }
 
 .deck-canvas-host canvas {
@@ -239,6 +252,8 @@ h1 {
 .deck-key.primary-key { border-color: rgba(56, 189, 248, 0.65); }
 
 .deck-caption {
+  position: relative;
+  z-index: 2;
   margin-top: 2px;
   font-size: 12px;
   color: var(--muted);
