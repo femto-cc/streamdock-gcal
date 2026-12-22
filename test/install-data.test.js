@@ -23,4 +23,11 @@ describe('site/install-data.js', () => {
     expect(recipe.hostId).toBe('opendeck');
     expect(recipe.commands).toContain('bash scripts/install.sh opendeck');
   });
+
+  it('keeps working directory at repo root in Windows install commands', () => {
+    for (const host of HOSTS_BY_OS.windows) {
+      const recipe = getInstallRecipe('windows', host.id);
+      expect(recipe.commands.some((cmd) => cmd.startsWith('cd '))).toBe(false);
+    }
+  });
 });

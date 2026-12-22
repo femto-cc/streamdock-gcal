@@ -80,4 +80,22 @@ describe('openMeetingUrl', () => {
     await expect(openMeetingUrl('javascript:alert(1)', async () => {})).rejects.toThrow();
     await expect(openMeetingUrl('file:///etc/passwd', async () => {})).rejects.toThrow();
   });
+
+  it('uses rundll32 without cmd.exe on win32 so & query params cannot inject commands', async () => {
+    const calls = [];
+    const url = 'https://us02web.zoom.us/j/123?pwd=abc&calc.exe';
+    await openMeetingUrl(
+      url,
+      async (cmd, args) => {
+        calls.push({ cmd, args });
+      },
+      'win32',
+    );
+    expect(calls).toEqual([
+      {
+        cmd: 'rundll32',
+        args: ['url.dll,FileProtocolHandler', url],
+      },
+    ]);
+  });
 });

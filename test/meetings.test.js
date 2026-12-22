@@ -158,6 +158,14 @@ describe('selectActiveList', () => {
     expect(selectActiveList(meetings, base).map((m) => m.id)).toEqual(['next', 'live']);
   });
 
+  it('keeps the newly started overlapping meeting at index 0 after handoff', () => {
+    const meetings = [
+      { id: 'older', title: 'All Hands', startMs: base - 30 * 60_000, endMs: base + 30 * 60_000 },
+      { id: 'newer', title: '1:1 Sync', startMs: base - 5_000, endMs: base + 29 * 60_000 },
+    ];
+    expect(selectActiveList(meetings, base).map((m) => m.id)).toEqual(['newer', 'older']);
+  });
+
   it('prunes ended meetings immediately after a clock jump (sleep/wake)', () => {
     const meetings = [
       { id: 'old', title: 'Old', startMs: base - 120 * 60_000, endMs: base - 60 * 60_000 },

@@ -106,17 +106,21 @@ function selectActiveList(meetings, nowMs = Date.now()) {
 
   if (remaining.length <= 1) return remaining;
 
-  const first = remaining[0];
-  const isFirstLive = first.startMs <= nowMs && nowMs < first.endMs;
-  if (!isFirstLive) return remaining;
+  const live = remaining.filter((m) => m.startMs <= nowMs && nowMs < m.endMs);
+  if (live.length === 0) return remaining;
 
-  const soonUpcomingIdx = remaining.findIndex(
-    (m, i) => i > 0 && m.startMs > nowMs && m.startMs - nowMs <= SOON_WINDOW_MS,
+  const upcoming = remaining.filter((m) => m.startMs > nowMs);
+  // Most recently started live meeting leads when meetings overlap
+  live.sort((a, b) => b.startMs - a.startMs || a.endMs - b.endMs);
+  const ordered = [...live, ...upcoming];
+
+  const soonUpcomingIdx = ordered.findIndex(
+    (m) => m.startMs > nowMs && m.startMs - nowMs <= SOON_WINDOW_MS,
   );
-  if (soonUpcomingIdx === -1) return remaining;
+  if (soonUpcomingIdx === -1) return ordered;
 
-  const promoted = remaining[soonUpcomingIdx];
-  return [promoted, ...remaining.filter((_, i) => i !== soonUpcomingIdx)];
+  const promoted = ordered[soonUpcomingIdx];
+  return [promoted, ...ordered.filter((_, i) => i !== soonUpcomingIdx)];
 }
 
 function formatCountdown(ms) {

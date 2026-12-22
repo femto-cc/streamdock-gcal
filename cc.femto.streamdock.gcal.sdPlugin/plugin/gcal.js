@@ -60,7 +60,7 @@ async function openMeetingUrl(rawUrl, execFn = execFileAsync, platform = process
   if (platform === 'darwin') {
     await execFn('open', [safeUrl]);
   } else if (platform === 'win32') {
-    await execFn('cmd', ['/c', 'start', '', safeUrl]);
+    await execFn('rundll32', ['url.dll,FileProtocolHandler', safeUrl]);
   } else {
     await execFn('xdg-open', [safeUrl]);
   }

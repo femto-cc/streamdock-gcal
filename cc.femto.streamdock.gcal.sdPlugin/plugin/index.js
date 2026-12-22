@@ -40,6 +40,14 @@ function defaultGetAuthStatus() {
   };
 }
 
+function defaultGetStoredCreds() {
+  const cfg = readAuthConfig();
+  return {
+    clientId: cfg?.clientId || '',
+    clientSecret: cfg?.clientSecret || '',
+  };
+}
+
 function createPluginController({
   send,
   pollMeetings = defaultPollMeetings,
@@ -48,6 +56,7 @@ function createPluginController({
     runLoopbackAuthFlow({ clientId, clientSecret, openUrl }),
   signOut = () => clearTokens(),
   getAuthStatus = defaultGetAuthStatus,
+  getStoredCreds = defaultGetStoredCreds,
   nowFn = Date.now,
   doublePressMs = DOUBLE_PRESS_MS,
   cycleResetMs = CYCLE_RESET_MS,
@@ -246,10 +255,11 @@ function createPluginController({
       if (authInProgress) return;
       authInProgress = true;
       sendStatusToInspector(context, { message: 'Waiting for Google sign-in in browser...' });
+      const stored = getStoredCreds() || {};
       Promise.resolve(
         startAuth({
-          clientId: String(payload.clientId || '').trim(),
-          clientSecret: String(payload.clientSecret || '').trim(),
+          clientId: String(payload.clientId || '').trim() || stored.clientId || '',
+          clientSecret: String(payload.clientSecret || '').trim() || stored.clientSecret || '',
         }),
       )
         .then(async () => {

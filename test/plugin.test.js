@@ -231,6 +231,41 @@ describe('createPluginController', () => {
     });
     await vi.advanceTimersByTimeAsync(10);
     expect(actions).toContain('signIn:my-cid');
+  });
+
+  it('falls back to stored clientId and clientSecret when Property Inspector re-signs in with blank secret', async () => {
+    const received = [];
+    const ctrl = createPluginController({
+      send: () => {},
+      pollMeetings: async () => [],
+      openUrl: async () => {},
+      getStoredCreds: () => ({ clientId: 'stored-cid', clientSecret: 'stored-sec' }),
+      startAuth: async (creds) => {
+        received.push(creds);
+      },
+      nowFn: () => baseNow,
+    });
+
+    ctrl.handleMessage({
+      event: 'sendToPlugin',
+      context: 'ctx1',
+      payload: { type: 'signIn', clientId: 'stored-cid', clientSecret: '' },
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(received).toEqual([{ clientId: 'stored-cid', clientSecret: 'stored-sec' }]);
+  });
+
+  it('handles signOut from Property Inspector', async () => {
+    const actions = [];
+    const ctrl = createPluginController({
+      send: () => {},
+      pollMeetings: async () => [],
+      openUrl: async () => {},
+      signOut: async () => {
+        actions.push('signOut');
+      },
+      nowFn: () => baseNow,
+    });
 
     ctrl.handleMessage({
       event: 'sendToPlugin',

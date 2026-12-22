@@ -48,7 +48,7 @@ const RECIPES = {
     vsd: {
       destPath: '%APPDATA%\\HotSpot\\StreamDock\\plugins\\cc.femto.streamdock.gcal.sdPlugin',
       commands: [
-        'cd cc.femto.streamdock.gcal.sdPlugin && npm install --omit=dev',
+        'npm --prefix cc.femto.streamdock.gcal.sdPlugin install --omit=dev',
         'npm run auth',
         'robocopy cc.femto.streamdock.gcal.sdPlugin "%APPDATA%\\HotSpot\\StreamDock\\plugins\\cc.femto.streamdock.gcal.sdPlugin" /MIR',
       ],
@@ -57,7 +57,7 @@ const RECIPES = {
     elgato: {
       destPath: '%APPDATA%\\Elgato\\StreamDeck\\Plugins\\cc.femto.streamdock.gcal.sdPlugin',
       commands: [
-        'cd cc.femto.streamdock.gcal.sdPlugin && npm install --omit=dev',
+        'npm --prefix cc.femto.streamdock.gcal.sdPlugin install --omit=dev',
         'npm run auth',
         'robocopy cc.femto.streamdock.gcal.sdPlugin "%APPDATA%\\Elgato\\StreamDeck\\Plugins\\cc.femto.streamdock.gcal.sdPlugin" /MIR',
       ],
