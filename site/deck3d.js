@@ -327,9 +327,9 @@ export function createDeck3D(container, options = {}) {
   const envTex = createDarkStudioEnvironment(renderer);
   scene.environment = envTex;
 
-  const camera = new THREE.PerspectiveCamera(30, 16 / 11, 0.1, 40);
-  camera.position.set(1.32, 1.24, 4.7);
-  const lookTarget = new THREE.Vector3(0, -0.1, 0);
+  const camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.1, 40);
+  camera.position.set(1.38, 1.28, 4.95);
+  const lookTarget = new THREE.Vector3(0, -0.06, 0);
   camera.lookAt(lookTarget);
 
   const ambient = new THREE.AmbientLight(0xcbd5e1, 0.35);

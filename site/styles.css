@@ -26,7 +26,7 @@ code, pre, .mono {
 }
 
 .wrap {
-  width: min(1040px, 100% - 32px);
+  width: min(1160px, 100% - 32px);
   margin: 0 auto;
 }
 
@@ -62,14 +62,14 @@ header {
 
 .hero {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 36px;
+  grid-template-columns: 0.88fr 1.28fr;
+  gap: 28px;
   align-items: center;
-  padding: 52px 0 40px;
+  padding: 36px 0 32px;
 }
 
-@media (max-width: 860px) {
-  .hero { grid-template-columns: 1fr; padding-top: 32px; }
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; padding-top: 28px; }
 }
 
 .eyebrow {
@@ -128,19 +128,18 @@ h1 {
 .btn:hover { filter: brightness(1.08); }
 
 .deck-stage {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 .deck-toolbar {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
 }
 
 .pills {
@@ -168,12 +167,10 @@ h1 {
 
 .deck-canvas-host {
   width: 100%;
-  aspect-ratio: 16 / 11;
-  min-height: 300px;
-  border-radius: 14px;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, #131D30 0%, #070B13 76%);
-  border: 1px solid #1E293B;
+  aspect-ratio: 16 / 10;
+  min-height: 380px;
+  background: transparent;
+  border: none;
   touch-action: none;
 }
 
@@ -242,14 +239,11 @@ h1 {
 .deck-key.primary-key { border-color: rgba(56, 189, 248, 0.65); }
 
 .deck-caption {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #090E19;
-  border: 1px solid var(--border);
+  margin-top: 2px;
   font-size: 12px;
-  color: var(--accent);
-  min-height: 40px;
+  color: var(--muted);
+  text-align: center;
+  min-height: 20px;
 }
 
 section {

@@ -349,7 +349,7 @@ function renderInstall() {
 async function init3D() {
   if (!deckCanvas) return;
   try {
-    const { createDeck3D } = await import('./deck3d.js?v=2');
+    const { createDeck3D } = await import('./deck3d.js?v=4');
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     deck3d = createDeck3D(deckCanvas, {
       reducedMotion,
