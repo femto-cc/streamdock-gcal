@@ -210,7 +210,6 @@ const deckShell = document.getElementById('deckShell');
 const deckGrid = document.getElementById('deckGrid');
 const stylePills = document.getElementById('stylePills');
 const deckCaption = document.getElementById('deckCaption');
-const toggle3dBtn = document.getElementById('toggle3dBtn');
 const osPills = document.getElementById('osPills');
 const hostPills = document.getElementById('hostPills');
 const installCmd = document.getElementById('installCmd');
@@ -218,7 +217,6 @@ const installDest = document.getElementById('installDest');
 const installNote = document.getElementById('installNote');
 
 let deck3d = null;
-let viewMode = '3d';
 
 function setCaption(text) {
   if (deckCaption) deckCaption.textContent = text;
@@ -356,24 +354,10 @@ document.getElementById('flashDemoBtn')?.addEventListener('click', () => {
   renderDeck();
 });
 
-function setViewMode(mode) {
-  viewMode = mode === 'flat' || !deck3d ? 'flat' : '3d';
-  if (deckCanvas) deckCanvas.hidden = viewMode !== '3d';
-  if (deckShell) deckShell.hidden = viewMode !== 'flat';
-  if (toggle3dBtn) {
-    toggle3dBtn.dataset.mode = viewMode;
-    toggle3dBtn.textContent = viewMode === '3d' ? 'View: 3D Deck' : 'View: Flat Keys';
-  }
-}
-
-toggle3dBtn?.addEventListener('click', () => {
-  setViewMode(viewMode === '3d' ? 'flat' : '3d');
-});
-
 async function init3D() {
   if (!deckCanvas) return;
   try {
-    const { createDeck3D } = await import('./deck3d.js');
+    const { createDeck3D } = await import('./deck3d.js?v=2');
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     deck3d = createDeck3D(deckCanvas, {
       reducedMotion,
@@ -382,7 +366,8 @@ async function init3D() {
   } catch {
     deck3d = null;
   }
-  setViewMode(deck3d ? '3d' : 'flat');
+  if (deckCanvas) deckCanvas.hidden = !deck3d;
+  if (deckShell) deckShell.hidden = Boolean(deck3d);
   renderDeck();
 }
 
