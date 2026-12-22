@@ -13,6 +13,8 @@ const POLL_INTERVAL_MS = 60_000;
 const TICK_INTERVAL_MS = 1_000;
 const DOUBLE_PRESS_MS = 300;
 const CYCLE_RESET_MS = 10_000;
+const WAKE_JUMP_MS = 15_000;
+const DEFAULT_ACTION_UUID = 'cc.femto.streamdock.gcal.next';
 
 function parseCliArgs(argv) {
   const out = {};
@@ -28,7 +30,13 @@ function parseCliArgs(argv) {
 
 async function defaultPollMeetings({ calendarId, nowMs }) {
   const { accessToken } = await ensureValidAccessToken();
-  return fetchTodayMeetings({ accessToken, calendarId, nowMs });
+  try {
+    return await fetchTodayMeetings({ accessToken, calendarId, nowMs });
+  } catch (err) {
+    if (err?.code !== 'AUTH_REVOKED') throw err;
+    const { accessToken: refreshedToken } = await ensureValidAccessToken({ forceRefresh: true });
+    return fetchTodayMeetings({ accessToken: refreshedToken, calendarId, nowMs });
+  }
 }
 
 function defaultGetAuthStatus() {
@@ -62,6 +70,7 @@ function createPluginController({
   cycleResetMs = CYCLE_RESET_MS,
 } = {}) {
   const contexts = new Set();
+  const actionByContext = new Map();
   const contextState = new Map();
   const lastRenderKey = new Map();
   const dismissedIds = new Set();
@@ -72,6 +81,7 @@ function createPluginController({
   let authStatus = 'ok';
   let offline = false;
   let flashPhase = false;
+  let lastTickMs = null;
   let authInProgress = false;
   let pollInFlight = false;
 
@@ -134,6 +144,7 @@ function createPluginController({
     const status = getAuthStatus();
     send({
       event: 'sendToPropertyInspector',
+      action: actionByContext.get(context) || DEFAULT_ACTION_UUID,
       context,
       payload: {
         type: 'status',
@@ -172,8 +183,14 @@ function createPluginController({
   }
 
   function tick() {
+    const now = nowFn();
+    const jumped = lastTickMs !== null && now - lastTickMs > WAKE_JUMP_MS;
+    lastTickMs = now;
     flashPhase = !flashPhase;
     renderAll();
+    if (jumped) {
+      poll();
+    }
   }
 
   function scheduleCycleReset(context) {
@@ -190,7 +207,7 @@ function createPluginController({
   function handleSingleTap(context) {
     const tileState = getTileStateForContext(context);
     if (!tileState.meeting) return;
-    if (tileState.mode === 'FLASH') {
+    if (tileState.mode === 'FLASH' || tileState.mode === 'SOON') {
       dismissedIds.add(tileState.meeting.id);
       renderContext(context);
     }
@@ -298,11 +315,13 @@ function createPluginController({
     switch (msg.event) {
       case 'willAppear':
         contexts.add(msg.context);
+        if (msg.action) actionByContext.set(msg.context, msg.action);
         lastRenderKey.delete(msg.context);
         renderContext(msg.context);
         break;
       case 'willDisappear':
         contexts.delete(msg.context);
+        actionByContext.delete(msg.context);
         lastRenderKey.delete(msg.context);
         clearContextTimers(contextState.get(msg.context));
         contextState.delete(msg.context);
@@ -313,10 +332,15 @@ function createPluginController({
       case 'didReceiveGlobalSettings':
         applyGlobalSettings(msg.payload?.settings);
         break;
+      case 'systemDidWakeUp':
+        poll();
+        break;
       case 'propertyInspectorDidAppear':
+        if (msg.action) actionByContext.set(msg.context, msg.action);
         sendStatusToInspector(msg.context);
         break;
       case 'sendToPlugin':
+        if (msg.action) actionByContext.set(msg.context, msg.action);
         handleInspectorMessage(msg.context, msg.payload);
         break;
       default:

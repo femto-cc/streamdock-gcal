@@ -275,4 +275,91 @@ describe('createPluginController', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(actions).toContain('signOut');
   });
+
+  it('includes action UUID in sendToPropertyInspector messages', () => {
+    const sent = [];
+    const ctrl = createPluginController({
+      send: (m) => sent.push(m),
+      pollMeetings: async () => [],
+      openUrl: async () => {},
+      nowFn: () => baseNow,
+    });
+
+    ctrl.handleMessage({
+      event: 'propertyInspectorDidAppear',
+      context: 'ctx1',
+      action: 'cc.femto.streamdock.gcal.next',
+    });
+    const piMsg = sent.find((m) => m.event === 'sendToPropertyInspector');
+    expect(piMsg?.action).toBe('cc.femto.streamdock.gcal.next');
+  });
+
+  it('polls immediately on systemDidWakeUp and on wall-clock sleep/wake jump', async () => {
+    let now = baseNow;
+    let polls = 0;
+    const ctrl = createPluginController({
+      send: () => {},
+      pollMeetings: async () => {
+        polls += 1;
+        return [];
+      },
+      openUrl: async () => {},
+      nowFn: () => now,
+    });
+
+    ctrl.handleMessage({
+      event: 'willAppear',
+      context: 'ctx1',
+      action: 'cc.femto.streamdock.gcal.next',
+    });
+    ctrl.tick();
+    expect(polls).toBe(0);
+
+    ctrl.handleMessage({ event: 'systemDidWakeUp' });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(polls).toBe(1);
+
+    now += 60_000;
+    ctrl.tick();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(polls).toBe(2);
+  });
+
+  it('silences the upcoming 30s flash when user joins early during SOON state', async () => {
+    let now = baseNow;
+    const sent = [];
+    const earlyMeeting = {
+      id: 'early-1',
+      title: 'Early Join',
+      startMs: baseNow + 90_000,
+      endMs: baseNow + 30 * 60_000,
+      url: 'https://meet.google.com/aaa-bbbb-ccc',
+      provider: 'Meet',
+    };
+    const ctrl = createPluginController({
+      send: (m) => sent.push(m),
+      pollMeetings: async () => [earlyMeeting],
+      openUrl: async () => {},
+      nowFn: () => now,
+      doublePressMs: 300,
+    });
+
+    ctrl.handleMessage({
+      event: 'willAppear',
+      context: 'ctx1',
+      action: 'cc.femto.streamdock.gcal.next',
+    });
+    await ctrl.poll();
+
+    // Tap during SOON (90s before start)
+    ctrl.handleMessage({ event: 'keyDown', context: 'ctx1' });
+    await vi.advanceTimersByTimeAsync(310);
+
+    // Advance into T-15s window — should remain SOON, not FLASH
+    now = baseNow + 75_000;
+    ctrl.tick();
+    const lastSvg = decodeSvgFromSetImage(sent.filter((m) => m.event === 'setImage').at(-1));
+    expect(lastSvg).toContain('SOON');
+    expect(lastSvg).not.toContain('JOIN NOW');
+  });
 });

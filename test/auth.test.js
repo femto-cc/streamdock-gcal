@@ -50,6 +50,8 @@ describe('auth config storage', () => {
     if (process.platform !== 'win32') {
       const mode = fs.statSync(filePath).mode & 0o777;
       expect(mode).toBe(0o600);
+      const dirMode = fs.statSync(path.dirname(filePath)).mode & 0o777;
+      expect(dirMode).toBe(0o700);
     }
 
     clearTokens(filePath);
@@ -99,6 +101,18 @@ describe('ensureValidAccessToken', () => {
 
     const fresh = await ensureValidAccessToken({ filePath, nowFn: () => now });
     expect(fresh.accessToken).toBe('fresh-token');
+
+    const forced = await ensureValidAccessToken({
+      filePath,
+      forceRefresh: true,
+      nowFn: () => now,
+      fetchFn: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ access_token: 'forced-token', expires_in: 3600 }),
+      }),
+    });
+    expect(forced.accessToken).toBe('forced-token');
 
     writeAuthConfig(
       {
@@ -150,11 +164,23 @@ describe('ensureValidAccessToken', () => {
         }),
       }),
     ).rejects.toBeInstanceOf(AuthRevokedError);
+
+    await expect(
+      ensureValidAccessToken({
+        filePath,
+        nowFn: () => 1_700_000_000_000,
+        fetchFn: async () => ({
+          ok: false,
+          status: 401,
+          json: async () => ({ error: 'invalid_client', error_description: 'Deleted client' }),
+        }),
+      }),
+    ).rejects.toBeInstanceOf(AuthRevokedError);
   });
 });
 
 describe('runLoopbackAuthFlow', () => {
-  it('captures OAuth callback on 127.0.0.1, exchanges code, and persists tokens', async () => {
+  it('ignores mismatched state callbacks and still completes when valid callback arrives', async () => {
     const filePath = makeTempAuthPath();
     const result = await runLoopbackAuthFlow({
       clientId: 'cid',
@@ -164,6 +190,8 @@ describe('runLoopbackAuthFlow', () => {
         const parsed = new URL(authUrl);
         const redirectUri = parsed.searchParams.get('redirect_uri');
         const state = parsed.searchParams.get('state');
+        const badRes = await fetch(`${redirectUri}?code=bad&state=wrong-state`);
+        expect(badRes.status).toBe(400);
         const cb = `${redirectUri}?code=test-code&state=${encodeURIComponent(state)}`;
         const res = await fetch(cb);
         expect(res.status).toBe(200);

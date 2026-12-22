@@ -65,19 +65,45 @@ function formatClock(ms) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+function getRemainingDemoMeetings(now) {
+  const remaining = demoMeetings.filter((m) => m.endMs > now);
+  if (remaining.length <= 1) return remaining;
+  const live = remaining
+    .filter((m) => m.startMs <= now && now < m.endMs)
+    .sort((a, b) => b.startMs - a.startMs);
+  if (live.length === 0) return remaining;
+  const upcoming = remaining.filter((m) => m.startMs > now);
+  const ordered = [...live, ...upcoming];
+  const soonIdx = ordered.findIndex((m) => m.startMs > now && m.startMs - now <= 300_000);
+  if (soonIdx === -1) return ordered;
+  return [ordered[soonIdx], ...ordered.filter((_, i) => i !== soonIdx)];
+}
+
 function getLivePrimaryState() {
   const now = Date.now() + demoOffsetMs;
-  const meeting = demoMeetings[cycleIndex % demoMeetings.length];
+  const ordered = getRemainingDemoMeetings(now);
+  if (ordered.length === 0) {
+    return {
+      mode: 'CLEAR',
+      meeting: null,
+      countdownText: 'CLEAR',
+      startTimeText: '',
+      cycleLabel: '',
+      flashAlert: false,
+    };
+  }
+  const safeIndex = ordered.length > 1 ? cycleIndex % ordered.length : 0;
+  const meeting = ordered[safeIndex];
   const startsIn = meeting.startMs - now;
   const startTimeText = formatClock(meeting.startMs);
 
-  if (cycleIndex > 0) {
+  if (safeIndex > 0) {
     return {
       mode: 'CYCLED',
       meeting,
       countdownText: formatCountdown(startsIn),
       startTimeText,
-      cycleLabel: `${cycleIndex + 1}/${demoMeetings.length}`,
+      cycleLabel: `${safeIndex + 1}/${ordered.length}`,
       flashAlert: false,
     };
   }
@@ -226,7 +252,9 @@ function buildDeckButtons() {
       if (pendingTapTimer) {
         clearTimeout(pendingTapTimer);
         pendingTapTimer = null;
-        cycleIndex = (cycleIndex + 1) % demoMeetings.length;
+        const ordered = getRemainingDemoMeetings(Date.now() + demoOffsetMs);
+        if (ordered.length <= 1) return;
+        cycleIndex = (cycleIndex + 1) % ordered.length;
         clearTimeout(cycleResetTimer);
         if (cycleIndex > 0) {
           cycleResetTimer = setTimeout(() => {
@@ -236,7 +264,7 @@ function buildDeckButtons() {
           }, 10_000);
         }
         setCaption(
-          `Double tap → cycled to ${cycleIndex + 1}/${demoMeetings.length}: ${demoMeetings[cycleIndex].title}`,
+          `Double tap → cycled to ${cycleIndex + 1}/${ordered.length}: ${ordered[cycleIndex].title}`,
         );
         renderDeck();
         return;
@@ -244,7 +272,11 @@ function buildDeckButtons() {
       pendingTapTimer = setTimeout(() => {
         pendingTapTimer = null;
         const st = getLivePrimaryState();
-        if (st.mode === 'FLASH') dismissedIds.add(st.meeting.id);
+        if (!st.meeting) {
+          setCaption('All clear — no remaining meetings today.');
+          return;
+        }
+        if (st.mode === 'FLASH' || st.mode === 'SOON') dismissedIds.add(st.meeting.id);
         setCaption(`Single tap → opening ${st.meeting.provider}: ${st.meeting.url}`);
         renderDeck();
       }, 300);

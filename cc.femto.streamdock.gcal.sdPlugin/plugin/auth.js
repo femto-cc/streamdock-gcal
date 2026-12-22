@@ -69,6 +69,7 @@ function writeAuthConfig(data, filePath = DEFAULT_AUTH_PATH) {
   );
   fs.writeFileSync(filePath, `${payload}\n`, { encoding: 'utf8', mode: 0o600 });
   if (process.platform !== 'win32') {
+    fs.chmodSync(dir, 0o700);
     fs.chmodSync(filePath, 0o600);
   }
 }
@@ -159,8 +160,11 @@ async function refreshAccessToken({
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 400 && json.error === 'invalid_grant') {
-      throw new AuthRevokedError(json.error_description || 'Refresh token revoked');
+    if (
+      (res.status === 400 || res.status === 401) &&
+      (json.error === 'invalid_grant' || json.error === 'invalid_client')
+    ) {
+      throw new AuthRevokedError(json.error_description || 'Refresh token or OAuth client revoked');
     }
     throw new Error(json.error_description || json.error || `Token refresh failed (${res.status})`);
   }
@@ -176,6 +180,7 @@ async function ensureValidAccessToken({
   filePath = DEFAULT_AUTH_PATH,
   fetchFn = globalThis.fetch,
   nowFn = Date.now,
+  forceRefresh = false,
 } = {}) {
   const config = readAuthConfig(filePath);
   if (!config?.clientId || (!config.accessToken && !config.refreshToken)) {
@@ -183,7 +188,7 @@ async function ensureValidAccessToken({
   }
 
   const now = nowFn();
-  if (config.accessToken && config.expiryDate - now > EXPIRY_BUFFER_MS) {
+  if (!forceRefresh && config.accessToken && config.expiryDate - now > EXPIRY_BUFFER_MS) {
     return { accessToken: config.accessToken, config };
   }
 
@@ -242,6 +247,12 @@ async function runLoopbackAuthFlow({
     const returnedState = reqUrl.searchParams.get('state');
     const code = reqUrl.searchParams.get('code');
 
+    if (returnedState !== state) {
+      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<h1>Invalid OAuth callback</h1><p>State mismatch. You can close this tab.</p>');
+      return;
+    }
+
     if (err) {
       res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end('<h1>Google Calendar sign-in failed</h1><p>You can close this tab.</p>');
@@ -249,10 +260,9 @@ async function runLoopbackAuthFlow({
       return;
     }
 
-    if (!code || returnedState !== state) {
+    if (!code) {
       res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end('<h1>Invalid OAuth callback</h1><p>State mismatch. You can close this tab.</p>');
-      rejectCode(new Error('OAuth state mismatch'));
+      res.end('<h1>Invalid OAuth callback</h1><p>Missing code. You can close this tab.</p>');
       return;
     }
 
