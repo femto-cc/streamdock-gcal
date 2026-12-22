@@ -208,7 +208,7 @@ const showcaseStates = [
 const deckCanvas = document.getElementById('deckCanvas');
 const deckShell = document.getElementById('deckShell');
 const deckGrid = document.getElementById('deckGrid');
-const stylePills = document.getElementById('stylePills');
+const styleSelect = document.getElementById('styleSelect');
 const deckCaption = document.getElementById('deckCaption');
 const osPills = document.getElementById('osPills');
 const hostPills = document.getElementById('hostPills');
@@ -293,21 +293,20 @@ function buildDeckButtons() {
   });
 }
 
-function renderStylePills() {
-  if (!stylePills) return;
-  stylePills.innerHTML = '';
+function initStyleSelect() {
+  if (!styleSelect) return;
+  styleSelect.innerHTML = '';
   for (const style of VALID_STYLES) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = style === currentStyle ? 'pill active' : 'pill';
-    btn.textContent = STYLE_LABELS[style] || style;
-    btn.addEventListener('click', () => {
-      currentStyle = style;
-      renderStylePills();
-      renderDeck();
-    });
-    stylePills.appendChild(btn);
+    const opt = document.createElement('option');
+    opt.value = style;
+    opt.textContent = STYLE_LABELS[style] || style;
+    styleSelect.appendChild(opt);
   }
+  styleSelect.value = currentStyle;
+  styleSelect.addEventListener('change', () => {
+    currentStyle = styleSelect.value;
+    renderDeck();
+  });
 }
 
 function renderInstall() {
@@ -364,7 +363,7 @@ async function init3D() {
 }
 
 buildDeckButtons();
-renderStylePills();
+initStyleSelect();
 renderInstall();
 renderDeck();
 init3D();

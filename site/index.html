@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>streamdock-gcal — Google Calendar on your StreamDock</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
   <script type="importmap">
     {
       "imports": {
@@ -51,7 +51,10 @@
             </div>
           </div>
           <div class="deck-toolbar">
-            <div id="stylePills" class="pills"></div>
+            <label class="theme-picker" for="styleSelect">
+              <span class="theme-label mono">Theme</span>
+              <select id="styleSelect" class="theme-select" aria-label="Tile theme"></select>
+            </label>
           </div>
           <div id="deckCaption" class="deck-caption mono">
             Drag to orbit · Top-left key is live: click once to join Meet/Zoom, double-click to cycle today's meetings.
@@ -122,6 +125,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>
