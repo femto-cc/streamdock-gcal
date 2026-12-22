@@ -376,7 +376,7 @@ if (copyBtn) {
 async function init3D() {
   if (!deckCanvas) return;
   try {
-    const { createDeck3D } = await import('./deck3d.js?v=9');
+    const { createDeck3D } = await import('./deck3d.js?v=10');
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     deck3d = createDeck3D(deckCanvas, {
       reducedMotion,

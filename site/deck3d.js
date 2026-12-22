@@ -8,6 +8,7 @@ const KEY_COUNT = COLS * ROWS;
 const KEY_SIZE = 0.68;
 const KEY_GAP = 0.14;
 const CAP_DEPTH = 0.145;
+const PRESS_DEPTH = 0.058;
 const GRID_W = COLS * KEY_SIZE + (COLS - 1) * KEY_GAP;
 const GRID_H = ROWS * KEY_SIZE + (ROWS - 1) * KEY_GAP;
 
@@ -44,6 +45,7 @@ const ACRYLIC_VERT = /* glsl */ `
 const ACRYLIC_FRAG = /* glsl */ `
   uniform sampler2D uScreenTex;
   uniform float uHover;
+  uniform float uPressDepth;
   uniform float uKeySize;
   uniform float uCapDepth;
 
@@ -123,8 +125,8 @@ const ACRYLIC_FRAG = /* glsl */ `
     vec3 Nw = normalize(vWorldNormal);
     vec3 Vw = normalize(cameraPosition - vWorldPos);
 
-    // Optical thickness: LCD sits recessed inside the molded acrylic block
-    float lcdZ = -uCapDepth * 0.39;
+    // LCD sits fixed behind the keycap, so pressing down brings the acrylic closer to it
+    float lcdZ = -uCapDepth * 0.39 + uPressDepth;
     float screenSpan = uKeySize * 0.80;
 
     // Slightly stronger refraction bend near the curved bevel shoulders for unmistakable acrylic distortion
@@ -482,6 +484,7 @@ export function createDeck3D(container, options = {}) {
       uniforms: {
         uScreenTex: { value: texture },
         uHover: { value: 0 },
+        uPressDepth: { value: 0 },
         uKeySize: { value: KEY_SIZE },
         uCapDepth: { value: CAP_DEPTH },
       },
@@ -507,6 +510,7 @@ export function createDeck3D(container, options = {}) {
       capMat,
       lastSvg: '',
       token: 0,
+      pressTimer: null,
     });
   }
 
@@ -529,6 +533,7 @@ export function createDeck3D(container, options = {}) {
   let lastPointerX = 0;
   let lastPointerY = 0;
   let hoveredKey = -1;
+  let pressedKey = -1;
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -544,12 +549,26 @@ export function createDeck3D(container, options = {}) {
     return hits[0].object.userData.keyIndex ?? -1;
   }
 
+  function releasePressedKey() {
+    if (pressedKey < 0) return -1;
+    const idx = pressedKey;
+    pressedKey = -1;
+    const key = keys[idx];
+    if (key) key.targetDepth = 0;
+    return idx;
+  }
+
   function triggerKeyPress(index) {
     const key = keys[index];
     if (!key) return;
-    key.targetDepth = 0.058;
-    setTimeout(() => {
-      if (!disposed) key.targetDepth = 0;
+    if (key.pressTimer) {
+      clearTimeout(key.pressTimer);
+      key.pressTimer = null;
+    }
+    key.targetDepth = PRESS_DEPTH;
+    key.pressTimer = setTimeout(() => {
+      key.pressTimer = null;
+      if (!disposed && pressedKey !== index) key.targetDepth = 0;
     }, 135);
   }
 
@@ -563,6 +582,17 @@ export function createDeck3D(container, options = {}) {
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
     renderer.domElement.setPointerCapture?.(e.pointerId);
+
+    const hit = pickKey(e.clientX, e.clientY);
+    if (hit >= 0) {
+      pressedKey = hit;
+      const key = keys[hit];
+      if (key.pressTimer) {
+        clearTimeout(key.pressTimer);
+        key.pressTimer = null;
+      }
+      key.targetDepth = PRESS_DEPTH;
+    }
   }
 
   function onPointerMove(e) {
@@ -572,11 +602,14 @@ export function createDeck3D(container, options = {}) {
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      if (Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 5) {
+      if (!dragMoved && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 5) {
         dragMoved = true;
+        releasePressedKey();
       }
-      targetYaw = THREE.MathUtils.clamp(targetYaw + dx * 0.0065, -0.62, 0.52);
-      targetPitch = THREE.MathUtils.clamp(targetPitch + dy * 0.0045, -0.26, 0.28);
+      if (dragMoved || pressedKey < 0) {
+        targetYaw = THREE.MathUtils.clamp(targetYaw + dx * 0.0065, -0.62, 0.52);
+        targetPitch = THREE.MathUtils.clamp(targetPitch + dy * 0.0045, -0.26, 0.28);
+      }
       return;
     }
 
@@ -598,11 +631,11 @@ export function createDeck3D(container, options = {}) {
     if (!dragging) return;
     dragging = false;
     renderer.domElement.releasePointerCapture?.(e.pointerId);
+    const released = releasePressedKey();
     if (!dragMoved) {
-      const hit = pickKey(e.clientX, e.clientY);
+      const hit = released >= 0 ? released : pickKey(e.clientX, e.clientY);
       if (hit >= 0) {
         const longPress = performance.now() - pointerDownTime >= 420;
-        triggerKeyPress(hit);
         onKeyPress(hit, { longPress });
       }
     }
@@ -612,6 +645,7 @@ export function createDeck3D(container, options = {}) {
     if (!dragging) return;
     dragging = false;
     dragMoved = false;
+    releasePressedKey();
     renderer.domElement.releasePointerCapture?.(e.pointerId);
   }
 
@@ -686,6 +720,7 @@ export function createDeck3D(container, options = {}) {
       const key = keys[i];
       key.depth += (key.targetDepth - key.depth) * keyDamp;
       key.group.position.z = key.restZ - key.depth;
+      key.capMat.uniforms.uPressDepth.value = key.depth;
 
       const targetHover = hoveredKey === i ? 1 : 0;
       key.hover += (targetHover - key.hover) * keyDamp;
@@ -732,6 +767,7 @@ export function createDeck3D(container, options = {}) {
       renderer.domElement.removeEventListener('touchstart', onTouchStart);
       renderer.domElement.removeEventListener('selectstart', onSelectStart);
       for (const k of keys) {
+        clearTimeout(k.pressTimer);
         k.texture.dispose();
         k.capMat.dispose();
       }
