@@ -1,0 +1,19 @@
+{
+  "name": "streamdock-gcal",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "auth": "node scripts/auth.js",
+    "install-plugin": "bash scripts/install.sh",
+    "preview": "node scripts/preview-server.js",
+    "sync:site": "node scripts/sync-site-render.js"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "vitest": "^5.1.2"
+  }
+}
