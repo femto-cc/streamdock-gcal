@@ -11,10 +11,10 @@ const STYLE_LABELS = {
 };
 
 let currentStyle = DEFAULT_STYLE;
-let demoOffsetMs = 0;
+const demoOffsetMs = 0;
 let cycleIndex = 0;
 let flashPhase = false;
-let dismissedIds = new Set();
+const dismissedIds = new Set();
 let pendingTapTimer = null;
 let cycleResetTimer = null;
 let selectedOs = 'macos';
@@ -345,14 +345,6 @@ function renderInstall() {
   installDest.textContent = `Destination: ${recipe.destPath}`;
   installNote.textContent = recipe.note;
 }
-
-document.getElementById('flashDemoBtn')?.addEventListener('click', () => {
-  dismissedIds = new Set();
-  cycleIndex = 0;
-  demoOffsetMs = demoMeetings[0].startMs - Date.now() - 25_000;
-  setCaption('Jumped primary key to T-25s — flashing at 1 Hz! Tap it once to join & silence.');
-  renderDeck();
-});
 
 async function init3D() {
   if (!deckCanvas) return;
