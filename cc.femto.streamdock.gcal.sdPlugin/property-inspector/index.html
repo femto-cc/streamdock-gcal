@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Google Calendar Settings</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 12px 16px;
+      background: #2D2D2D;
+      color: #D8D8D8;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    label {
+      min-width: 82px;
+      color: #9A9A9A;
+      text-align: right;
+    }
+    select, input {
+      flex: 1;
+      background: #3D3D3D;
+      color: #EAEAEA;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0 8px 92px;
+    }
+    button {
+      background: #3B82F6;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #4B5563;
+    }
+    .status {
+      margin-left: 92px;
+      font-size: 11px;
+      color: #9CA3AF;
+      line-height: 1.4;
+    }
+    .status.ok { color: #4ADE80; }
+    .status.err { color: #F87171; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <label for="style">Tile Style</label>
+    <select id="style">
+      <option value="herdr">Herdr — Terminal Native</option>
+      <option value="flood">Flood — Status-First Flood</option>
+      <option value="pop">Pop — High-Contrast Pop</option>
+      <option value="cockpit">Cockpit — Hardware Instrument</option>
+      <option value="crt">CRT — Retro Phosphor</option>
+      <option value="neon">Neon — OLED Wireframe</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="calendarId">Calendar ID</label>
+    <input id="calendarId" type="text" value="primary" placeholder="primary" />
+  </div>
+  <div class="row">
+    <label for="clientId">Client ID</label>
+    <input id="clientId" type="text" placeholder="xxx.apps.googleusercontent.com" />
+  </div>
+  <div class="row">
+    <label for="clientSecret">Client Secret</label>
+    <input id="clientSecret" type="password" placeholder="Google OAuth Desktop Secret" />
+  </div>
+  <div class="actions">
+    <button id="signInBtn" type="button">Sign in with Google</button>
+    <button id="refreshBtn" type="button" class="secondary">Refresh</button>
+    <button id="signOutBtn" type="button" class="secondary">Sign out</button>
+  </div>
+  <div id="status" class="status">Not connected. Paste Desktop OAuth Client ID/Secret and click Sign in.</div>
+
+  <script>
+    let websocket = null;
+    let uuid = null;
+    let actionUuid = 'cc.femto.streamdock.gcal.next';
+
+    const styleEl = document.getElementById('style');
+    const calendarEl = document.getElementById('calendarId');
+    const clientIdEl = document.getElementById('clientId');
+    const clientSecretEl = document.getElementById('clientSecret');
+    const statusEl = document.getElementById('status');
+
+    function send(payload) {
+      if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify(payload));
+      }
+    }
+
+    function sendToPlugin(payload) {
+      send({ event: 'sendToPlugin', action: actionUuid, context: uuid, payload });
+    }
+
+    function saveGlobalSettings() {
+      send({
+        event: 'setGlobalSettings',
+        context: uuid,
+        payload: {
+          style: styleEl.value,
+          calendarId: calendarEl.value.trim() || 'primary',
+        },
+      });
+    }
+
+    function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, _inInfo, inActionInfo) {
+      uuid = inUUID;
+      try {
+        const info = JSON.parse(inActionInfo || '{}');
+        if (info.action) actionUuid = info.action;
+      } catch {}
+
+      websocket = new WebSocket('ws://127.0.0.1:' + inPort);
+      websocket.onopen = () => {
+        send({ event: inRegisterEvent, uuid });
+        send({ event: 'getGlobalSettings', context: uuid });
+        sendToPlugin({ type: 'getStatus' });
+      };
+      websocket.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.event === 'didReceiveGlobalSettings') {
+            const s = msg.payload?.settings || {};
+            if (s.style) styleEl.value = s.style;
+            if (s.calendarId) calendarEl.value = s.calendarId;
+          } else if (msg.event === 'sendToPropertyInspector') {
+            const p = msg.payload || {};
+            if (p.clientId && !clientIdEl.value) clientIdEl.value = p.clientId;
+            if (p.error) {
+              statusEl.textContent = p.error;
+              statusEl.className = 'status err';
+            } else if (p.message) {
+              statusEl.textContent = p.message;
+              statusEl.className = p.signedIn ? 'status ok' : 'status';
+            } else if (p.signedIn) {
+              statusEl.textContent = p.offline
+                ? 'Signed in (currently offline)'
+                : 'Connected to Google Calendar';
+              statusEl.className = 'status ok';
+            } else {
+              statusEl.textContent = 'Not connected. Paste Desktop OAuth Client ID/Secret and click Sign in.';
+              statusEl.className = 'status';
+            }
+          }
+        } catch {}
+      };
+    }
+
+    styleEl.addEventListener('change', saveGlobalSettings);
+    calendarEl.addEventListener('change', saveGlobalSettings);
+    document.getElementById('signInBtn').addEventListener('click', () => {
+      sendToPlugin({
+        type: 'signIn',
+        clientId: clientIdEl.value.trim(),
+        clientSecret: clientSecretEl.value.trim(),
+      });
+    });
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      sendToPlugin({ type: 'refresh' });
+    });
+    document.getElementById('signOutBtn').addEventListener('click', () => {
+      sendToPlugin({ type: 'signOut' });
+    });
+  </script>
+</body>
+</html>
