@@ -11,9 +11,9 @@ const CAP_DEPTH = 0.145;
 const GRID_W = COLS * KEY_SIZE + (COLS - 1) * KEY_GAP;
 const GRID_H = ROWS * KEY_SIZE + (ROWS - 1) * KEY_GAP;
 
-const BODY_W = GRID_W + 0.56;
-const BODY_H = GRID_H + 0.62;
-const BODY_D = 0.38;
+const BODY_W = GRID_W + 0.3;
+const BODY_H = GRID_H + 0.3;
+const BODY_D = 0.36;
 const DECK_TILT_RAD = -0.42;
 
 const TEX_SIZE = 256;
@@ -344,8 +344,8 @@ export function createDeck3D(container, options = {}) {
   scene.environment = envTex;
 
   const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 40);
-  camera.position.set(0.62, 0.82, 4.85);
-  const lookTarget = new THREE.Vector3(0, -0.08, 0);
+  camera.position.set(0.58, 0.78, 4.55);
+  const lookTarget = new THREE.Vector3(0, -0.06, 0);
   camera.lookAt(lookTarget);
 
   const ambient = new THREE.AmbientLight(0xcbd5e1, 0.35);
@@ -389,7 +389,7 @@ export function createDeck3D(container, options = {}) {
     metalness: 0.22,
   });
 
-  const FACE_RADIUS = 0.28;
+  const FACE_RADIUS = 0.22;
   const FACE_DEPTH = 0.095;
   const CUTOUT_SIZE = KEY_SIZE + 0.065;
   const CUTOUT_RADIUS = 0.085;
@@ -433,16 +433,14 @@ export function createDeck3D(container, options = {}) {
   const standGroup = new THREE.Group();
   deckRig.add(standGroup);
 
-  const standBaseGeo = new RoundedBoxGeometry(BODY_W * 0.72, 0.11, 1.55, 3, 0.045);
+  const standBaseGeo = new RoundedBoxGeometry(BODY_W * 0.74, 0.11, 1.45, 3, 0.045);
   const standBase = new THREE.Mesh(standBaseGeo, standMat);
-  standBase.position.set(0, -1.01, -0.26);
-  standBase.castShadow = true;
-  standBase.receiveShadow = true;
+  standBase.position.set(0, -0.88, -0.24);
   standGroup.add(standBase);
 
-  const standSpineGeo = new RoundedBoxGeometry(BODY_W * 0.54, 1.0, 0.22, 3, 0.05);
+  const standSpineGeo = new RoundedBoxGeometry(BODY_W * 0.54, 0.88, 0.22, 3, 0.05);
   const standSpine = new THREE.Mesh(standSpineGeo, standMat);
-  standSpine.position.set(0, -0.52, -0.48);
+  standSpine.position.set(0, -0.44, -0.44);
   standSpine.rotation.x = 0.28;
   standSpine.castShadow = true;
   standSpine.receiveShadow = true;
