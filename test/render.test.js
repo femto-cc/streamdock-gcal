@@ -18,8 +18,8 @@ const baseMeeting = {
 };
 
 describe('normalizeStyle', () => {
-  it('accepts all 6 styles and defaults unknown values to herdr', () => {
-    expect(VALID_STYLES).toEqual(['herdr', 'flood', 'pop', 'cockpit', 'crt', 'neon']);
+  it('accepts all 7 styles and defaults unknown values to herdr', () => {
+    expect(VALID_STYLES).toEqual(['herdr', 'signal', 'flood', 'minimal', 'pop', 'crt', 'neon']);
     expect(DEFAULT_STYLE).toBe('herdr');
     for (const style of VALID_STYLES) {
       expect(normalizeStyle(style.toUpperCase())).toBe(style);
@@ -104,7 +104,7 @@ describe('renderTileSvg & renderKey', () => {
     },
   ];
 
-  it('renders valid 144x144 SVG across all 6 styles and all states', () => {
+  it('renders valid 144x144 SVG across all 7 styles and all states', () => {
     for (const style of VALID_STYLES) {
       for (const state of states) {
         const svg = renderTileSvg(state, style);

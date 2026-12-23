@@ -3,9 +3,10 @@ import { DEFAULT_STYLE, renderTileSvg, VALID_STYLES } from './render.esm.js';
 
 const STYLE_LABELS = {
   herdr: 'Herdr',
+  signal: 'Signal',
   flood: 'Flood',
+  minimal: 'Minimal',
   pop: 'Pop',
-  cockpit: 'Cockpit',
   crt: 'CRT',
   neon: 'Neon',
 };
