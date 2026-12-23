@@ -7,8 +7,8 @@ const KEY_COUNT = COLS * ROWS;
 
 const KEY_SIZE = 0.68;
 const KEY_GAP = 0.14;
-const CAP_DEPTH = 0.145;
-const PRESS_DEPTH = 0.058;
+const CAP_DEPTH = 0.098;
+const PRESS_DEPTH = 0.056;
 const GRID_W = COLS * KEY_SIZE + (COLS - 1) * KEY_GAP;
 const GRID_H = ROWS * KEY_SIZE + (ROWS - 1) * KEY_GAP;
 
@@ -99,24 +99,20 @@ const ACRYLIC_FRAG = /* glsl */ `
 
     vec2 uv = hitXY / screenSpan + 0.5;
 
-    // Distance outside active LCD square [0,1]
-    vec2 outside = max(max(-uv, uv - 1.0), 0.0);
-    float outDist = length(outside);
+    // Rounded-rect signed distance outside active LCD aperture [0,1]
+    vec2 centered = abs(uv - 0.5) - (0.5 - 0.09);
+    float outDist = max(length(max(centered, 0.0)) + min(max(centered.x, centered.y), 0.0) - 0.09, 0.0);
 
-    // Internal reflection off acrylic side walls mirrors edge colors back into the bevel
-    vec2 mirroredUv = abs(fract(uv * 0.5 + 0.5) * 2.0 - 1.0);
     vec2 clampedUv = clamp(uv, 0.008, 0.992);
-
     vec3 directCol = texture2D(uScreenTex, clampedUv).rgb;
-    vec3 bounceCol = texture2D(uScreenTex, mix(clampedUv, mirroredUv, 0.55)).rgb;
 
-    // Inside the active LCD window: crisp image; outside on beveled walls: light-pipe color bleed
-    float activeWindow = 1.0 - smoothstep(0.0, 0.045, outDist);
-    float wallGlow = exp(-outDist * 4.2) * 0.72;
+    // Crisp recessed LCD window surrounded by a dark matte hardware bezel + subtle acrylic light bleed
+    float activeWindow = 1.0 - smoothstep(0.0, 0.028, outDist);
+    float wallGlow = exp(-outDist * 10.5) * 0.18;
 
     edgeMask = 1.0 - activeWindow;
-    vec3 housingDark = vec3(0.015, 0.019, 0.028);
-    return mix(housingDark + bounceCol * wallGlow, directCol, activeWindow);
+    vec3 housingDark = vec3(0.012, 0.014, 0.02);
+    return mix(housingDark + directCol * wallGlow, directCol, activeWindow);
   }
 
   void main() {
@@ -125,9 +121,10 @@ const ACRYLIC_FRAG = /* glsl */ `
     vec3 Nw = normalize(vWorldNormal);
     vec3 Vw = normalize(cameraPosition - vWorldPos);
 
-    // LCD sits fixed behind the keycap, so pressing down brings the acrylic closer to it
-    float lcdZ = -uCapDepth * 0.39 + uPressDepth;
-    float screenSpan = uKeySize * 0.80;
+    // LCD sits fixed behind the keycap; pressing down brings the acrylic closer and shrinks the tile image
+    float pressT = clamp(uPressDepth / 0.056, 0.0, 1.0);
+    float lcdZ = -uCapDepth * 0.42 + uPressDepth;
+    float screenSpan = uKeySize * (0.72 - 0.065 * pressT);
 
     // Slightly stronger refraction bend near the curved bevel shoulders for unmistakable acrylic distortion
     float shoulder = 1.0 - clamp(N.z, 0.0, 1.0);
@@ -188,7 +185,7 @@ const ACRYLIC_FRAG = /* glsl */ `
 
     // Thin bright internal edge-catch line along the molded acrylic shoulder
     float bevelBand = smoothstep(0.18, 0.58, shoulder) * smoothstep(0.96, 0.62, shoulder);
-    vec3 acrylicEdgeCatch = vec3(0.42, 0.52, 0.68) * bevelBand * (0.22 + 0.45 * fresnel);
+    vec3 acrylicEdgeCatch = vec3(0.42, 0.52, 0.68) * bevelBand * (0.11 + 0.225 * fresnel);
 
     // Combine transmitted backlit LCD + Fresnel reflections + specular highlights
     vec3 finalCol = transmitted * (1.0 - fresnel * 0.46)
@@ -220,7 +217,22 @@ function traceRoundedRect(target, w, h, r, cx = 0, cy = 0) {
 }
 
 function createPillowedKeycapGeometry(size, depth) {
-  const geo = new RoundedBoxGeometry(size, size, depth, 8, 0.062);
+  const bevel = 0.028;
+  const innerSize = size - bevel * 2;
+  const innerRadius = 0.115;
+  const coreDepth = Math.max(depth - bevel * 2, 0.01);
+
+  const shape = traceRoundedRect(new THREE.Shape(), innerSize, innerSize, innerRadius);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: coreDepth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 6,
+    curveSegments: 20,
+  });
+  geo.translate(0, 0, -coreDepth / 2);
+
   const pos = geo.attributes.position;
   const half = size * 0.5;
   const halfD = depth * 0.5;
@@ -235,7 +247,7 @@ function createPillowedKeycapGeometry(size, depth) {
       const ny = y / half;
       const r2 = Math.min(nx * nx + ny * ny, 1.4);
       const frontWeight = Math.min(z / halfD, 1.0);
-      const dome = Math.max(0, 1.0 - r2 * 0.72) * 0.018 * frontWeight * frontWeight;
+      const dome = Math.max(0, 1.0 - r2 * 0.72) * 0.011 * frontWeight * frontWeight;
       pos.setZ(i, z + dome);
     }
   }
@@ -336,6 +348,8 @@ export function createDeck3D(container, options = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -392,7 +406,7 @@ export function createDeck3D(container, options = {}) {
   const FACE_RADIUS = 0.22;
   const FACE_DEPTH = 0.095;
   const CUTOUT_SIZE = KEY_SIZE + 0.065;
-  const CUTOUT_RADIUS = 0.085;
+  const CUTOUT_RADIUS = 0.16;
   const BACK_DEPTH = BODY_D - FACE_DEPTH;
 
   const backShape = traceRoundedRect(new THREE.Shape(), BODY_W, BODY_H, FACE_RADIUS);
@@ -442,10 +456,18 @@ export function createDeck3D(container, options = {}) {
   const standSpine = new THREE.Mesh(standSpineGeo, standMat);
   standSpine.position.set(0, -0.44, -0.44);
   standSpine.rotation.x = 0.28;
+  standSpine.castShadow = true;
+  standSpine.receiveShadow = true;
   standGroup.add(standSpine);
 
   const wellGeo = new THREE.PlaneGeometry(CUTOUT_SIZE + 0.04, CUTOUT_SIZE + 0.04);
-  const skirtGeo = new RoundedBoxGeometry(KEY_SIZE - 0.04, KEY_SIZE - 0.04, 0.08, 3, 0.035);
+  const skirtShape = traceRoundedRect(new THREE.Shape(), KEY_SIZE - 0.05, KEY_SIZE - 0.05, 0.125);
+  const skirtGeo = new THREE.ExtrudeGeometry(skirtShape, {
+    depth: 0.055,
+    bevelEnabled: false,
+    curveSegments: 16,
+  });
+  skirtGeo.translate(0, 0, -0.0275);
   const capGeo = createPillowedKeycapGeometry(KEY_SIZE, CAP_DEPTH);
 
   const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
@@ -463,12 +485,12 @@ export function createDeck3D(container, options = {}) {
     bodyGroup.add(well);
 
     const keyGroup = new THREE.Group();
-    const restZ = BODY_D / 2 + 0.042;
+    const restZ = BODY_D / 2 + 0.029;
     keyGroup.position.set(x, y, restZ);
     bodyGroup.add(keyGroup);
 
     const skirt = new THREE.Mesh(skirtGeo, chassisMat);
-    skirt.position.z = -0.04;
+    skirt.position.z = -0.028;
     keyGroup.add(skirt);
 
     const { canvas, ctx, texture } = createKeyTexture();
@@ -487,7 +509,8 @@ export function createDeck3D(container, options = {}) {
     });
 
     const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.z = 0.04;
+    cap.position.z = 0.028;
+    cap.castShadow = true;
     cap.userData.keyIndex = i;
     keyGroup.add(cap);
 
@@ -522,15 +545,12 @@ export function createDeck3D(container, options = {}) {
 
   let dragging = false;
   let dragMoved = false;
-  let pointerCaptured = false;
-  let activePointerType = 'mouse';
   let pointerDownTime = 0;
   let pointerDownX = 0;
   let pointerDownY = 0;
   let lastPointerX = 0;
   let lastPointerY = 0;
   let hoveredKey = -1;
-  let focusedKey = -1;
   let pressedKey = -1;
 
   const raycaster = new THREE.Raycaster();
@@ -574,17 +594,12 @@ export function createDeck3D(container, options = {}) {
     if (e.button !== 0) return;
     dragging = true;
     dragMoved = false;
-    pointerCaptured = false;
-    activePointerType = e.pointerType || 'mouse';
     pointerDownTime = performance.now();
     pointerDownX = e.clientX;
     pointerDownY = e.clientY;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
-    if (activePointerType !== 'touch') {
-      renderer.domElement.setPointerCapture?.(e.pointerId);
-      pointerCaptured = true;
-    }
+    renderer.domElement.setPointerCapture?.(e.pointerId);
 
     const hit = pickKey(e.clientX, e.clientY);
     if (hit >= 0) {
@@ -601,26 +616,15 @@ export function createDeck3D(container, options = {}) {
   function onPointerMove(e) {
     const rect = renderer.domElement.getBoundingClientRect();
     if (dragging) {
-      const totalDx = e.clientX - pointerDownX;
-      const totalDy = e.clientY - pointerDownY;
       const dx = e.clientX - lastPointerX;
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      if (!dragMoved && Math.hypot(totalDx, totalDy) > 5) {
-        if (activePointerType === 'touch' && Math.abs(totalDy) > Math.abs(totalDx)) {
-          dragging = false;
-          releasePressedKey();
-          return;
-        }
+      if (!dragMoved && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 5) {
         dragMoved = true;
         releasePressedKey();
-        if (!pointerCaptured) {
-          renderer.domElement.setPointerCapture?.(e.pointerId);
-          pointerCaptured = true;
-        }
       }
-      if (dragMoved || (activePointerType !== 'touch' && pressedKey < 0)) {
+      if (dragMoved || pressedKey < 0) {
         targetYaw = THREE.MathUtils.clamp(targetYaw + dx * 0.0065, -0.62, 0.52);
         targetPitch = THREE.MathUtils.clamp(targetPitch + dy * 0.0045, -0.26, 0.28);
       }
@@ -644,10 +648,7 @@ export function createDeck3D(container, options = {}) {
   function onPointerUp(e) {
     if (!dragging) return;
     dragging = false;
-    if (pointerCaptured) {
-      renderer.domElement.releasePointerCapture?.(e.pointerId);
-      pointerCaptured = false;
-    }
+    renderer.domElement.releasePointerCapture?.(e.pointerId);
     const released = releasePressedKey();
     if (!dragMoved) {
       const hit = released >= 0 ? released : pickKey(e.clientX, e.clientY);
@@ -663,10 +664,7 @@ export function createDeck3D(container, options = {}) {
     dragging = false;
     dragMoved = false;
     releasePressedKey();
-    if (pointerCaptured) {
-      renderer.domElement.releasePointerCapture?.(e.pointerId);
-      pointerCaptured = false;
-    }
+    renderer.domElement.releasePointerCapture?.(e.pointerId);
   }
 
   function onPointerLeave() {
@@ -680,6 +678,12 @@ export function createDeck3D(container, options = {}) {
     e.preventDefault();
   }
 
+  function onTouchStart(e) {
+    if (e.touches.length === 1) {
+      e.preventDefault();
+    }
+  }
+
   function onSelectStart(e) {
     e.preventDefault();
   }
@@ -690,6 +694,7 @@ export function createDeck3D(container, options = {}) {
   renderer.domElement.addEventListener('pointercancel', onPointerCancel);
   renderer.domElement.addEventListener('pointerleave', onPointerLeave);
   renderer.domElement.addEventListener('contextmenu', onContextMenu);
+  renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: false });
   renderer.domElement.addEventListener('selectstart', onSelectStart);
 
   function resize() {
@@ -735,7 +740,7 @@ export function createDeck3D(container, options = {}) {
       key.group.position.z = key.restZ - key.depth;
       key.capMat.uniforms.uPressDepth.value = key.depth;
 
-      const targetHover = hoveredKey === i || focusedKey === i ? 1 : 0;
+      const targetHover = hoveredKey === i ? 1 : 0;
       key.hover += (targetHover - key.hover) * keyDamp;
       key.capMat.uniforms.uHover.value = key.hover;
     }
@@ -760,9 +765,6 @@ export function createDeck3D(container, options = {}) {
     pressKey(index) {
       triggerKeyPress(index);
     },
-    setFocusedKey(index) {
-      focusedKey = index >= 0 && index < KEY_COUNT ? index : -1;
-    },
     setReducedMotion(flag) {
       isReducedMotion = Boolean(flag);
       if (isReducedMotion) {
@@ -780,6 +782,7 @@ export function createDeck3D(container, options = {}) {
       renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
+      renderer.domElement.removeEventListener('touchstart', onTouchStart);
       renderer.domElement.removeEventListener('selectstart', onSelectStart);
       for (const k of keys) {
         clearTimeout(k.pressTimer);
@@ -787,8 +790,11 @@ export function createDeck3D(container, options = {}) {
         k.capMat.dispose();
       }
       for (const geo of [
-        backGeo,
-        faceGeo,
+        deskGeo,
+        chassisGeo,
+        lipGeo,
+        bedGeo,
+        chinGeo,
         standBaseGeo,
         standSpineGeo,
         wellGeo,
@@ -797,7 +803,7 @@ export function createDeck3D(container, options = {}) {
       ]) {
         geo.dispose();
       }
-      for (const mat of [chassisMat, recessMat, standMat]) {
+      for (const mat of [deskMat, chassisMat, bezelLipMat, recessMat, standMat]) {
         mat.dispose();
       }
       envTex.dispose();
